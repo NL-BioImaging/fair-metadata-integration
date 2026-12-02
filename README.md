@@ -417,6 +417,10 @@ release a new version rather than reusing the tag.
 Generative AI coding assistants were used in developing this software, including tests and documentation.
 All changes are directed and approved by a maintainer, and checked by automated tests where applicable.
 
+## Citing
+
+Please cite muvis-align using the following DOI: [![DOI](https://zenodo.org/badge/github/1353290562.svg)](https://doi.org/10.5281/zenodo.24761590)
+
 ## License
 
 [MIT]
