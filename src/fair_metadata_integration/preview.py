@@ -35,9 +35,9 @@ class CratePreview(Preview):
         return entities, make_anchors(entities)
 
     def _views(self, anchors):
-        """Map the @id of each data entity with a text file source to (its view's path, its source)."""
+        """Map the @id of each file with a text file source to (its view's path, its source)."""
         views = {}
-        for entity in self.crate.data_entities:
+        for entity in files_and_folders(self.crate):
             source = local_source(entity)
             if source is not None and is_text_file(source):
                 views[entity.id] = (f'{VIEWS_DIR}/{anchors[entity.id]}.html', Path(source))
@@ -47,7 +47,7 @@ class CratePreview(Preview):
         """Yield the (path, HTML) of the view of each text file."""
         entities, anchors = self._index()
         for entity_id, (view_path, source) in self._views(anchors).items():
-            yield view_path, render_view(entity_id, anchors[entity_id], source)
+            yield view_path, render_view(entity_id, anchors[entity_id], source, entities[entity_id].get('localPath'))
 
     def stream(self, chunk_size=8192):
         yield self.id, self.generate_html().encode('utf-8')
@@ -55,6 +55,8 @@ class CratePreview(Preview):
             yield view_path, page.encode('utf-8')
 
     def write(self, dest_base):
+        # the crate's folder: the root's content (e.g. an OME-Zarr store) is summarised from it
+        self.crate_folder = Path(dest_base)
         for path, content in self.stream():
             out_path = Path(dest_base) / path
             out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -78,14 +80,34 @@ class CratePreview(Preview):
         if description:
             parts.append(f'<p class="description">{html.escape(str(description))}</p>')
         parts.append('<p>Machine-readable metadata: <a href="ro-crate-metadata.json">ro-crate-metadata.json</a></p>')
-        parts.append('<h2>Root dataset</h2>' + section(root))
-        if crate.data_entities:
+        crate_folder = getattr(self, 'crate_folder', None) or getattr(crate, 'source', None)
+        root_source = Path(crate_folder) if crate_folder is not None and Path(crate_folder).is_dir() else None
+        parts.append('<h2>Root dataset</h2>' + section(root, root_source))
+        # an ISA investigation's studies and assays, in their order (also when they are folders)
+        isa = [e for e in crate.get_entities() if e.get('additionalType') in ('Study', 'Assay')]
+        isa.sort(key=lambda e: e.get('additionalType') != 'Study')
+        files = [e for e in files_and_folders(crate) if e not in isa]
+        contextual = [e for e in crate.contextual_entities if e not in files and e not in isa]
+        if isa:
+            parts.append('<h2>Studies and assays</h2>')
+            parts.extend(section(e, local_source(e)) for e in isa)
+        if files:
             parts.append('<h2>Files and folders</h2>')
-            parts.extend(section(e, local_source(e)) for e in crate.data_entities)
-        if crate.contextual_entities:
+            parts.extend(section(e, local_source(e)) for e in files)
+        if contextual:
             parts.append('<h2>Contextual entities</h2>')
-            parts.extend(section(e) for e in crate.contextual_entities)
-        return PAGE.format(title=title, style=STYLE, main_class='', body='\n'.join(parts))
+            parts.extend(section(e) for e in contextual)
+        body = '\n'.join(parts)
+        # the script only where there is a URL to copy
+        return PAGE.format(title=title, style=STYLE, main_class='', body=body,
+                           script=COPY_SCRIPT if 'class="copy"' in body else '')
+
+
+def files_and_folders(crate):
+    """The crate's data entities, and the other files and folders it describes: deliberately not in it (a local
+    '#' id), on the web (their URL), or a group of files."""
+    return crate.data_entities + [entity for entity in crate.contextual_entities
+                                  if {'File', 'Dataset'} & set(as_list(entity.get('@type')))]
 
 
 def local_source(entity):
@@ -179,16 +201,27 @@ def render_entity(entity, entities, anchors, extra_terms, source=None, view=None
     entity_id = entity['@id']
     types = entity.get('@type', [])
     types = types if isinstance(types, list) else [types]
+    # where the file is: in the crate, at its id; deliberately not in it, at its localPath
+    location = entity.get('localPath') or entity_id
     meta = [f'<code>{html.escape(entity_id)}</code>']
     if re.match(r'^(https?|ftp)://', entity_id):
-        meta = [f'<a href="{html.escape(entity_id)}">{meta[0]}</a>']
+        # one click selects the whole URL
+        meta = [f'<a href="{html.escape(entity_id)}"><code class="url">{html.escape(entity_id)}</code></a>']
+        if {'File', 'Dataset'} & set(types):
+            # data on the web: a button copies where it is (shown by the page's script, hidden without it)
+            meta[0] += (f' <button type="button" class="copy" data-copy="{html.escape(entity_id)}" title="Copy URL"'
+                        f' aria-label="Copy URL" hidden>{COPY_ICON}{COPIED_ICON}</button>')
     if types:
         meta.append(', '.join(render_term(t, extra_terms) for t in types))
     if view:
         meta.append(f'<a href="{html.escape(quote(view))}">view</a>')
-        meta.append(f'<a href="{html.escape(file_href(entity_id))}">raw file</a>')
-    elif source is not None:
-        meta.append(f'<a href="{html.escape(file_href(entity_id))}">open</a>')
+        meta.append(f'<a href="{html.escape(file_href(location))}">raw file</a>')
+    elif source is not None and entity_id != './':
+        meta.append(f'<a href="{html.escape(file_href(location))}">open</a>')
+    if source is not None and entity_id != './' and (Path(source) / 'ro-crate-preview.html').is_file():
+        # a nested crate: its own preview
+        meta.append(f'<a href="{html.escape(file_href(location.rstrip("/") + "/ro-crate-preview.html"))}">'
+                    f'its crate</a>')
     rows = ''.join(
         f'<dt>{render_term(key, extra_terms)}</dt><dd>{render_value(value, entities, anchors)}</dd>'
         for key, value in entity.items() if key not in ('@id', '@type')
@@ -344,9 +377,14 @@ def is_absolute_uri(value):
     return re.match(r'^[a-z][a-z0-9+.-]*:', value, re.IGNORECASE) is not None
 
 
-def file_href(entity_id, base=''):
-    """Link to a file or folder in the crate, relative to *base*; absolute URIs are kept as they are."""
-    return entity_id if is_absolute_uri(entity_id) else base + quote(entity_id)
+def file_href(location, base=''):
+    """Link to a file or folder by its path relative to the crate, from *base* in the crate; absolute URIs are kept
+    as they are, and an absolute path (a localPath on another drive) becomes its file URI."""
+    if Path(location).is_absolute():    # before URIs: a drive letter looks like a URI scheme
+        return Path(location).as_uri()
+    if is_absolute_uri(location):
+        return location
+    return base + quote(location)
 
 
 def is_text_file(source):
@@ -369,11 +407,12 @@ def is_text_file(source):
     return True
 
 
-def render_view(entity_id, anchor, source):
-    """Browsable HTML of a text file: a table for CSV/TSV, a tree for JSON/YAML, the text itself otherwise."""
+def render_view(entity_id, anchor, source, location=None):
+    """Browsable HTML of a text file: a table for CSV/TSV, a tree for JSON/YAML, the text itself otherwise.
+    *location* is its localPath, for a file deliberately not in the crate."""
     name = html.escape(entity_id)
     back = f'../ro-crate-preview.html#{quote(anchor)}'
-    raw = file_href(entity_id, '../')
+    raw = file_href(location or entity_id, '../')
     parts = [f'<p class="nav"><a href="{html.escape(back)}">&larr; Back to the crate</a> &middot; '
              f'<a href="{html.escape(raw)}">raw file</a></p>', f'<h1>{name}</h1>']
     try:
@@ -389,7 +428,7 @@ def render_view(entity_id, anchor, source):
             parts.append(f'<pre>{html.escape(text[:MAX_VIEW_BYTES])}</pre>')
     except (OSError, ValueError, csv.Error) as error:
         parts.append(f'<p class="note">The file could not be read: {html.escape(str(error))}</p>')
-    return PAGE.format(title=name, style=STYLE, main_class='wide', body='\n'.join(parts))
+    return PAGE.format(title=name, style=STYLE, main_class='wide', body='\n'.join(parts), script='')
 
 
 def render_structured_view(source):
@@ -621,6 +660,33 @@ pre { background: var(--card); border: 1px solid var(--line); border-radius: 6px
 .table-view th { position: sticky; top: 0; background: var(--card); white-space: nowrap; }
 .table-view tr.types th { top: 1.75em; color: var(--muted); font-weight: normal; }
 .table-view td { white-space: nowrap; }
+code.url { user-select: all; }
+button.copy { padding: 2px; line-height: 0; vertical-align: middle; color: var(--muted); background: none;
+  border: 1px solid transparent; border-radius: 3px; cursor: pointer; }
+button.copy:hover, button.copy:focus-visible { color: var(--accent); border-color: var(--line); }
+button.copy svg { width: 14px; height: 14px; }
+button.copy .copied, button.copy.done .to-copy { display: none; }
+button.copy.done .copied { display: inline; color: var(--accent); }
+"""
+
+# Icons of the Copy URL button: two sheets, and a check mark once copied
+COPY_ICON = ('<svg class="to-copy" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"'
+             ' aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="9" rx="1.5"/>'
+             '<path d="M10.5 3.5v-.5a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 3v6A1.5 1.5 0 0 0 4 10.5h.5"/></svg>')
+COPIED_ICON = ('<svg class="copied" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"'
+               ' aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg>')
+
+# The page's only script: shows the Copy URL buttons, where the browser lets a page copy to the clipboard.
+# The page works the same without it.
+COPY_SCRIPT = """<script>
+if (navigator.clipboard) {
+  for (const button of document.querySelectorAll('button.copy')) {
+    button.hidden = false;
+    button.addEventListener('click', () => navigator.clipboard.writeText(button.dataset.copy).then(
+      () => { button.classList.add('done'); setTimeout(() => button.classList.remove('done'), 1500); }));
+  }
+}
+</script>
 """
 
 PAGE = """<!DOCTYPE html>
@@ -636,6 +702,6 @@ PAGE = """<!DOCTYPE html>
 <main class="{main_class}">
 {body}
 </main>
-</body>
+{script}</body>
 </html>
 """

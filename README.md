@@ -40,7 +40,8 @@ create_ro_crate(
 
   In `input_paths` and `output_paths`, many files can be given as one group: a
   `dict` of its `name`, `paths` and optionally `description`, in place of a
-  path. See [Groups of files](#groups-of-files).
+  path. See [Groups of files](#groups-of-files). Data on the web is given by its
+  URL; see [Data on the web](#data-on-the-web).
 - `metadata_paths` — further files describing the data
   (typically text: JSON, YAML, XML, CSV). They are part of the crate,
   and copied into its root when outside `dest_path`.
@@ -126,8 +127,9 @@ create_zarr_ro_crate(
 ```
 
 - `source_paths` — the images the store was made from: the store `isBasedOn`
-  them, referenced by their `file://` URI and not copied into the store; like
-  any file or folder the crate describes, they are among its root's `hasPart`. Many
+  them. They are not copied into the store, but described as files outside the
+  crate (see [Files outside the crate](#files-outside-the-crate)); like any file
+  or folder the crate describes, they are among its root's `hasPart`. Many
   images can be one group, as for `input_paths`.
 - `acquisition_metadata` — metadata of (some of) the sources, as `dict`s: an
   `Image acquisition` `CreateAction` (`#acquisition`) with the sources as
@@ -140,6 +142,53 @@ create_zarr_ro_crate(
   `instrument`; its end time is the store's `datePublished`.
 - `measurements` — values measured on the store, as `PropertyValue`s of its
   `variableMeasured`: a value, or a `dict` of its `value`, `description` and `unit`.
+
+### Packaging a study: an ISA investigation
+
+The folder uploaded to an archive (e.g. the BioImage Archive) can be described
+as one ISA investigation, following the
+[ISA RO-Crate profile](https://nfdi4plants.github.io/arc-ro-crate-profile/profiles/isa/):
+`create_ro_crate` and `create_zarr_ro_crate` take an `investigation`, with its
+studies and assays, and each assay's data. Their `url`s, e.g. their records in
+FAIRDOM SEEK, become their `sameAs`.
+
+```python
+from fair_metadata_integration import create_ro_crate, investigation_from_seek
+
+investigation = investigation_from_seek("https://seek.example.org/investigations/22")
+investigation["studies"][0]["assays"][0]["data"] = ["package/run-1", "package/tile3.ome.zarr"]
+create_ro_crate("package", investigation=investigation,
+                license="https://creativecommons.org/licenses/by/4.0/")
+```
+
+- **Flat folders**: a study or assay is a `Dataset` with a local id
+  (`#study-<identifier>`, `#assay-<identifier>`, the last part of an identifier
+  that is a URL), so its data can be anywhere in the crate; give it a `path` to
+  make an existing folder the study or assay.
+- **Nested crates**: a folder with its own `ro-crate-metadata.json`, such as a
+  run's folder or an OME-Zarr store, conforms to `https://w3id.org/ro/crate` and
+  is described as a whole, also when only something in it (e.g. its `labels/`)
+  is given. The preview links to its own preview. Each nested crate of an assay
+  that has a `url` gets `isPartOf` that record, in its own metadata (and
+  preview): the only change made to it.
+- **A single run**: with a workflow as well, the investigation and the run are
+  one crate, and the assay whose data the run used or made `mentions` it.
+- **A single conversion**: `create_zarr_ro_crate(store, ..., investigation=...)`
+  makes the store's crate the package; an assay given no data then `mentions`
+  the store's acquisition and derivation.
+- **Data outside the folder** is referenced as described above (`localPath` or
+  its URL).
+- `investigation_from_seek(url, token=None)` reads an investigation, its
+  studies and their assays from SEEK's JSON:API (public records need no token)
+  and returns the `investigation` above, with each record's URL as its
+  `identifier` and `url`, and its title as `name`; only each assay's `data` is
+  left to add.
+- `part_of` (a URL, a `dict` of its `url` and `name`, or a list) gives any crate
+  an `isPartOf`.
+
+`create_ro_crate` warns about files in the crate's folder that the crate does
+not describe, e.g. results that were not given as outputs. See
+[docs/packaging-design.md](docs/packaging-design.md) for the design.
 
 ### Helpers for writing a run's files
 
@@ -204,8 +253,9 @@ Run `create-ro-crate --help` for details.
 Only the workflow specification, the parameters file and metadata files are
 copied into the crate. Data inside `dest_path`, such as the outputs the workflow
 wrote there, is part of the crate where it is. Data outside it, typically the
-original input, is not copied but referenced by its `file://` URI (unless
-`copy_inputs` or `copy_outputs` is set):
+original input, is not copied (unless `copy_inputs` or `copy_outputs` is set)
+but described as a file outside the crate (see
+[Files outside the crate](#files-outside-the-crate)):
 
 ```
 crate/
@@ -217,11 +267,14 @@ crate/
 
 `ro-crate-preview.html` is the human-readable
 [RO-Crate Website](https://www.researchobject.org/ro-crate/specification/1.3/structure.html)
-for the crate: a static HTML page (no scripts) with a section for every entity
+for the crate: a static HTML page with a section for every entity
 and all its properties. References between entities link to each other's
 section, so you can follow e.g. the run to the workflow and on to the files it
 produced; external URIs, types and property names link to their
-definitions. Files and folders also get a summary of their content:
+definitions. One click selects a URL; data on the web also gets a copy icon,
+which copies its URL. That button is the page's only script, which is only
+there when such data is, and the page works the same without it.
+Files and folders also get a summary of their content:
 
 - CSV and TSV files: number of rows and columns, and the column names (with
   their types, for CellProfiler's `# header` line).
@@ -276,8 +329,7 @@ the configs follow (`1.0.0rc1`). Software (e.g. the `software` of the run) gives
 its `version`.
 
 Folders (e.g. OME-Zarr) are `Dataset` entities, files `File` entities, with a
-path relative to the crate when they are in it and their `file://` URI when
-they are not. Their `encodingFormat` is an [EDAM](https://edamontology.org/)
+path relative to the crate when they are in it. Their `encodingFormat` is an [EDAM](https://edamontology.org/)
 format, from the file name: `format_3915` for Zarr, `format_3727` for OME-TIFF,
 `format_3591` for TIFF, and PNG, JPEG, HDF5, CSV, TSV, xlsx, JSON, YAML, XML and
 text. Files also give their IANA media type, and each EDAM format is a `WebPage`
@@ -294,7 +346,7 @@ are in `config.yaml` and the parameters file, which is `about` the run:
   "@type": "CreateAction",
   "name": "Run of config.yaml",
   "instrument": { "@id": "config.yaml" },
-  "object": [{ "@id": "file:///data/input.ome.zarr/" }],
+  "object": [{ "@id": "#input.ome.zarr" }],
   "result": [{ "@id": "output.ome.zarr/" }]
 },
 {
@@ -316,10 +368,11 @@ create_ro_crate("crate", "config.yaml",
 
 The group is a `Dataset` with the files as its `hasPart`; it is what the run's
 `object` (or `result`, or a store's `isBasedOn`) refers to. Each file is still
-its own entity. The `Dataset` is the files' common folder (its path in the
-crate, or its `file://` URI), listing only the files given, not everything in
-it. When that folder would be the crate itself (files in or copied to its root),
-the `Dataset` has a local id, `#dataset-` and its name.
+its own entity. The `Dataset` is the files' common folder, listing only the
+files given, not everything in it: in the crate, it has the folder's path as its
+id; outside it, a local id, `#dataset-` and its name, with the folder as its
+`localPath`. When that folder would be the crate itself (files in or copied to
+its root), the `Dataset` has that local id too.
 
 For hundreds of files, give the group a `list_file` name: the files are then not
 entities of the crate. Their paths, relative to the group's folder, are written
@@ -329,14 +382,15 @@ the group has no `hasPart`. A listed group is referenced, so it cannot be copied
 
 ```json
 {
-  "@id": "file:///data/tiles/",
+  "@id": "#dataset-Source%20tiles",
   "@type": "Dataset",
-  "name": "Source tiles"
+  "name": "Source tiles",
+  "localPath": "../data/tiles"
 },
 {
   "@id": "tiles.csv",
   "@type": "File",
-  "about": { "@id": "file:///data/tiles/" }
+  "about": { "@id": "#dataset-Source%20tiles" }
 }
 ```
 
@@ -344,13 +398,65 @@ Without `list_file`:
 
 ```json
 {
-  "@id": "file:///data/tiles/",
+  "@id": "#dataset-Source%20tiles",
   "@type": "Dataset",
   "name": "Source tiles",
   "description": "Tiles of the mosaic",
-  "hasPart": [{ "@id": "file:///data/tiles/tile1.tif" }, { "@id": "file:///data/tiles/tile2.tif" }]
+  "localPath": "../data/tiles",
+  "hasPart": [{ "@id": "#tile1.tif" }, { "@id": "#tile2.tif" }]
 }
 ```
+
+#### Files outside the crate
+
+Data outside the crate that is not copied into it, such as the original input
+or a store's source images, is described as RO-Crate describes data that is
+deliberately not present: a `File` or `Dataset` with a local `#` id, its name,
+and where it is as its `localPath`, relative to the crate (its absolute path
+only when it is on another drive). Such an entity is not a data entity, but it
+is one of the root's `hasPart` and the run's `object`, and it gets the same
+format, description and size as a file in the crate. Two files of one name (e.g.
+`tile1.tif` in two folders) get `#tile1.tif` and `#tile1.tif-2`.
+
+```json
+{
+  "@id": "#input.ome.zarr",
+  "@type": "Dataset",
+  "name": "input.ome.zarr",
+  "localPath": "../data/input.ome.zarr"
+}
+```
+
+The crate records no absolute paths (but for data on another drive), and stays valid when it is moved
+together with its data. The preview lists these with the other files and
+folders, links them at their `localPath` and summarises their content.
+
+#### Data on the web
+
+Data that is published, e.g. a source image on Zenodo or in a public archive, is
+best referenced where anyone can get it: give its URL in place of a path. Its
+URL is then its `@id`, a Web-based Data Entity, described from its name in the
+URL; nothing is downloaded. To describe it in full (its size, OME-NGFF version,
+and the preview's summary), give a `dict` of its `url` and the `path` of a local
+copy; the local path itself is not recorded.
+
+```python
+create_zarr_ro_crate("fused.ome.zarr", source_paths=[
+    "https://zenodo.org/records/123/files/tile1.tif",
+    {"url": "https://example.org/data/scan.ome.zarr", "path": "data/scan.ome.zarr"},
+])
+```
+
+```json
+{
+  "@id": "https://zenodo.org/records/123/files/tile1.tif",
+  "@type": "File",
+  "name": "tile1.tif",
+  "description": "TIFF file"
+}
+```
+
+A group can hold URLs too; with a `list_file`, they are listed as they are.
 
 #### Filled in automatically
 
@@ -385,6 +491,11 @@ cd fair-metadata-integration
 pip install -e ".[test]"
 pytest
 ```
+
+Design notes and plans are in [`docs/`](docs/): how SEEK, the RO-Crates and the
+BioImage Archive link ([linking-records.md](docs/linking-records.md)), and the
+planned packaging of a study as one ISA RO-Crate
+([packaging-design.md](docs/packaging-design.md)).
 
 To inspect an example crate (OME-Zarr input, OME-Zarr and CellProfiler CSV
 outputs), `test_example_crate` writes one and prints its path and that of its
