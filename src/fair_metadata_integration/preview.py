@@ -91,9 +91,10 @@ class CratePreview(Preview):
 
 
 def files_and_folders(crate):
-    """The crate's data entities, and the files and folders it describes that are deliberately not in it (a local
-    '#' id with a localPath)."""
-    return crate.data_entities + [entity for entity in crate.contextual_entities if entity.get('localPath')]
+    """The crate's data entities, and the other files and folders it describes: deliberately not in it (a local
+    '#' id), on the web (their URL), or a group of files."""
+    return crate.data_entities + [entity for entity in crate.contextual_entities
+                                  if {'File', 'Dataset'} & set(as_list(entity.get('@type')))]
 
 
 def local_source(entity):

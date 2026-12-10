@@ -43,6 +43,9 @@ def write_path_list(path, file_paths, folder=None):
         writer = csv.writer(file)
         writer.writerow(['path'])
         for file_path in file_paths:
+            if folder is None and '://' in str(file_path):     # a URL, as it is
+                writer.writerow([str(file_path)])
+                continue
             resolved = Path(file_path).resolve()
             writer.writerow([(resolved.relative_to(folder) if folder is not None else resolved).as_posix()])
     return path

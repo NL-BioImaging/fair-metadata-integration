@@ -40,7 +40,8 @@ create_ro_crate(
 
   In `input_paths` and `output_paths`, many files can be given as one group: a
   `dict` of its `name`, `paths` and optionally `description`, in place of a
-  path. See [Groups of files](#groups-of-files).
+  path. See [Groups of files](#groups-of-files). Data on the web is given by its
+  URL; see [Data on the web](#data-on-the-web).
 - `metadata_paths` — further files describing the data
   (typically text: JSON, YAML, XML, CSV). They are part of the crate,
   and copied into its root when outside `dest_path`.
@@ -379,6 +380,33 @@ format, description and size as a file in the crate. Two files of one name (e.g.
 The crate records no absolute paths (but for data on another drive), and stays valid when it is moved
 together with its data. The preview lists these with the other files and
 folders, links them at their `localPath` and summarises their content.
+
+#### Data on the web
+
+Data that is published, e.g. a source image on Zenodo or in a public archive, is
+best referenced where anyone can get it: give its URL in place of a path. Its
+URL is then its `@id`, a Web-based Data Entity, described from its name in the
+URL; nothing is downloaded. To describe it in full (its size, OME-NGFF version,
+and the preview's summary), give a `dict` of its `url` and the `path` of a local
+copy; the local path itself is not recorded.
+
+```python
+create_zarr_ro_crate("fused.ome.zarr", source_paths=[
+    "https://zenodo.org/records/123/files/tile1.tif",
+    {"url": "https://example.org/data/scan.ome.zarr", "path": "data/scan.ome.zarr"},
+])
+```
+
+```json
+{
+  "@id": "https://zenodo.org/records/123/files/tile1.tif",
+  "@type": "File",
+  "name": "tile1.tif",
+  "description": "TIFF file"
+}
+```
+
+A group can hold URLs too; with a `list_file`, they are listed as they are.
 
 #### Filled in automatically
 

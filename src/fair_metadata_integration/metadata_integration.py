@@ -4,7 +4,7 @@ import warnings
 from collections.abc import Mapping
 from functools import partial
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, unquote, urlsplit
 
 import yaml
 from rocrate.rocrate import ROCrate
@@ -363,8 +363,17 @@ def add_data_entity(crate, path, crate_path, copy=False):
     outside it, such as the original input image, is not copied either, unless *copy* is
     set (then it is copied to the crate root): it is described as deliberately not in the
     crate, see :func:`add_local_entity`.
+    Data on the web, such as a published source image, is given by its URL: as just the URL,
+    or as a mapping of its 'url' and the 'path' of a local copy to describe it from; see
+    :func:`add_web_entity`.
     An OME-Zarr store conforms to the OME-NGFF version it states.
     """
+    if isinstance(path, Mapping):
+        if not path.get('url'):
+            raise ValueError("Data given as a mapping needs a 'url', and optionally the 'path' of a local copy")
+        return add_web_entity(crate, str(path['url']), path.get('path'))
+    if is_web_url(path):
+        return add_web_entity(crate, str(path))
     properties = get_encoding_format_property(crate, str(path))
     rel_path = relative_path_inside(path, crate_path)
     if rel_path is None and copy:
@@ -384,8 +393,10 @@ def add_data_entity(crate, path, crate_path, copy=False):
 
 
 class LocalEntity(ContextEntity):
-    """A file or folder that is deliberately not in the crate; it keeps the path it was made from as its
-    *source*, so the preview can summarise its content."""
+    """A file or folder that is not in the crate: deliberately not present, or on the web. It keeps the local path
+    it was described from (if any) as its *source*, so the preview can summarise its content.
+
+    Not a ro-crate-py File: that would download data on the web to measure its size."""
 
     def __init__(self, crate, identifier, properties, source):
         super().__init__(crate, identifier, properties)
@@ -412,6 +423,50 @@ def add_local_entity(crate, path, crate_path, properties=None):
         source=Path(path).resolve()))
     crate.root_dataset.append_to('hasPart', entity)
     return entity
+
+
+def add_web_entity(crate, url, path=None):
+    """Add data on the web, e.g. a published source image, and return its entity: a File or Dataset with its *url*
+    as id, which RO-Crate calls a Web-based Data Entity. It is described from *path*, a local copy, when given;
+    else from its name in the URL. Nothing is downloaded. It is one of the root's parts.
+    """
+    existing = crate.get(url)
+    if existing is not None:
+        return existing
+    name = unquote(os.path.basename(urlsplit(url).path.rstrip('/'))) or url
+    described = str(path) if path is not None else name
+    file_format = get_file_format(described)
+    is_folder = os.path.isdir(path) if path is not None else (
+        url.endswith('/') or (file_format is not None and file_format[1] == 'Zarr'))
+    properties = {'@type': 'Dataset' if is_folder else 'File', 'name': name,
+                  'description': data_description(path) if path is not None else web_description(name, is_folder)}
+    properties.update(get_encoding_format_property(crate, described) or {})
+    if path is not None and os.path.isfile(path):
+        properties['contentSize'] = str(os.path.getsize(path))
+    entity = crate.add(LocalEntity(crate, url, properties, source=Path(path).resolve() if path is not None else None))
+    if path is not None:
+        add_ngff_conformance(crate, entity, path)
+    crate.root_dataset.append_to('hasPart', entity)
+    return entity
+
+
+def web_description(name, is_folder):
+    """What data on the web holds, as far as its name tells: e.g. 'OME-Zarr image', 'TIFF file'."""
+    file_format = get_file_format(name)
+    if file_format is not None and file_format[1] == 'Zarr':
+        return 'OME-Zarr image' if name.lower().endswith('.ome.zarr') else 'Zarr folder'
+    if file_format is not None:
+        return f'{file_format[1]} file'
+    return 'Folder' if is_folder else 'File'
+
+
+def is_web_url(value):
+    """Whether *value* is the URL of data on the web (http, https, ftp, s3...): not a local path or file URI."""
+    if not isinstance(value, str):
+        return False
+    scheme = urlsplit(value).scheme.lower()
+    # a one-letter scheme is a Windows drive
+    return len(scheme) > 1 and scheme != 'file'
 
 
 def local_path(path, crate_path=None):
@@ -443,7 +498,7 @@ def add_data_group(crate, item, add_entity, crate_path=None, copy=False):
     the files are not entities: their paths, relative to that folder, are written to that CSV
     file in *crate_path*, which is about the Dataset.
     """
-    if not isinstance(item, Mapping):
+    if not isinstance(item, Mapping) or ('url' in item and 'paths' not in item):
         return add_entity(item)
     if not item.get('name') or not item.get('paths'):
         raise ValueError("A group of data needs a 'name' and 'paths'")
@@ -500,7 +555,10 @@ def group_folder_id(paths, crate_path=None, copy=False):
 
 
 def common_folder(paths):
-    """The folder holding all *paths*, or None when there is none (they are on different drives)."""
+    """The folder holding all *paths*, or None when there is none (they are on different drives, or some are on
+    the web)."""
+    if any(isinstance(path, Mapping) or is_web_url(path) for path in paths):
+        return None
     try:
         return Path(os.path.commonpath([Path(path).resolve().parent for path in paths]))
     except ValueError:

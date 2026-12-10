@@ -250,6 +250,47 @@ class TestStoreProvenance:
         assert '#raw%20scan.ome.zarr' in files
         assert '<a href="../../raw%20scan.ome.zarr">open</a>' in files
 
+    def test_sources_on_the_web(self, tmp_path, monkeypatch):
+        # a published source is given by its URL, its id: nothing is downloaded
+        import urllib.request
+        monkeypatch.setattr(urllib.request, 'urlopen', lambda *args, **kwargs: pytest.fail('downloaded'))
+        store = make_ome_zarr_v3(tmp_path / 'fused.ome.zarr')
+        local_copy = make_ome_zarr_v3(tmp_path / 'downloaded-here' / 'scan.ome.zarr')
+        tiff_url = 'https://zenodo.org/records/123/files/tile%201.tif'
+        zarr_url = 'https://example.org/data/scan.ome.zarr'
+
+        create_zarr_ro_crate(store, source_paths=[tiff_url, {'url': zarr_url, 'path': local_copy}],
+                             derivation={'name': 'Fusion to OME-Zarr'})
+
+        entities = read_entities(store)
+        assert entities['./']['isBasedOn'] == [{'@id': tiff_url}, {'@id': zarr_url}]
+        assert {'@id': tiff_url} in as_list(entities['./']['hasPart'])
+        tiff = entities[tiff_url]
+        assert (tiff['@type'], tiff['name'], tiff['description']) == ('File', 'tile 1.tif', 'TIFF file')
+        assert 'localPath' not in tiff and 'contentSize' not in tiff
+        # described from its local copy, which is not referenced
+        scan = entities[zarr_url]
+        assert (scan['@type'], scan['description']) == ('Dataset', 'OME-Zarr image')
+        assert {'@id': NGFF_05} in as_list(scan['conformsTo'])
+        assert 'downloaded-here' not in json.dumps(entities)
+        page = (store / 'ro-crate-preview.html').read_text(encoding='utf-8')
+        files = page[page.index('<h2>Files and folders</h2>'):page.index('<h2>Contextual entities</h2>')]
+        assert f'<a href="{zarr_url}">' in files and 'cells' in files      # linked, and summarised from the copy
+        ROCrate(store)
+
+        with pytest.raises(ValueError):
+            create_zarr_ro_crate(store, source_paths=[{'path': local_copy}])
+
+    def test_group_of_sources_on_the_web_listed_in_a_file(self, tmp_path):
+        store = make_ome_zarr_v3(tmp_path / 'fused.ome.zarr')
+        urls = ['https://example.org/tiles/tile1.tif', 'https://example.org/tiles/tile2.tif']
+
+        create_zarr_ro_crate(store, source_paths=[{'name': 'Tiles', 'paths': urls, 'list_file': 'tiles.csv'}],
+                             gen_preview=False)
+
+        assert (store / 'tiles.csv').read_text().splitlines() == ['path'] + urls
+        assert read_entities(store)['./']['isBasedOn'] == {'@id': '#dataset-Tiles'}
+
     def test_acquisition_without_instrument_or_sources(self, tmp_path):
         store = make_ome_zarr_v3(tmp_path / 'fused.ome.zarr')
 
