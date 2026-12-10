@@ -1,4 +1,5 @@
 import json
+from urllib.parse import quote
 import os
 from pathlib import Path
 import pytest
@@ -89,8 +90,8 @@ def make_ome_zarr_dirs(path: Path) -> tuple[Path, Path]:
 
 
 def uri(path: Path) -> str:
-    """The @id of data referenced from outside the crate: its file URI, with a '/' for a folder."""
-    return path.resolve().as_uri() + ("/" if path.is_dir() else "")
+    """The @id of data outside the crate, deliberately not in it: a local id, its name."""
+    return "#" + quote(path.name)
 
 
 def write_json(path: Path, content) -> None:
@@ -363,18 +364,23 @@ class TestCreateRoCrate:
 
         entities = self._read_entities(dest)
         group_id, tile_ids = {
-            "outside": (uri(folder), [uri(tile) for tile in tiles]),
+            "outside": ("#dataset-Source%20tiles", [uri(tile) for tile in tiles]),
             "copied": ("#dataset-Source%20tiles", ["tile1.tif", "tile2.tif"]),
             "subfolder": ("tiles/", ["tiles/tile1.tif", "tiles/tile2.tif"]),
             "root": ("#dataset-Source%20tiles", ["tile1.tif", "tile2.tif"]),
         }[place]
         assert entities["#run"]["object"] == {"@id": group_id}
+        # a folder outside the crate is where the group is
+        location = {"localPath": "../tiles"} if place == "outside" else {}
         assert entities[group_id] == {"@id": group_id, "@type": "Dataset", "name": "Source tiles",
-                                      "description": "2 tiles", "hasPart": [{"@id": tile_id} for tile_id in tile_ids]}
+                                      "description": "2 tiles", **location,
+                                      "hasPart": [{"@id": tile_id} for tile_id in tile_ids]}
         assert all(entities[tile_id]["@type"] == "File" for tile_id in tile_ids)
-        # the files are the root's parts through a folder group, else directly
+        if place == "outside":
+            assert [entities[tile_id]["localPath"] for tile_id in tile_ids] == ["../tiles/tile1.tif", "../tiles/tile2.tif"]
+        # the files are the root's parts through a group that is a folder, or of files not in the crate; else directly
         root_parts = entities["./"]["hasPart"]
-        is_folder = not group_id.startswith("#")
+        is_folder = place in ("outside", "subfolder")
         assert ({"@id": group_id} in root_parts) == is_folder
         assert all(({"@id": tile_id} in root_parts) != is_folder for tile_id in tile_ids)
         ROCrate(dest)
@@ -391,7 +397,8 @@ class TestCreateRoCrate:
         create_ro_crate(str(dest), str(bilayers_config), group, gen_preview=False)
 
         entities = self._read_entities(dest)
-        group_id = uri(tmp_path / "tiles")
+        group_id = "#dataset-Source%20tiles"
+        assert entities[group_id]["localPath"] == "../tiles"
         assert (dest / "tiles.csv").read_text().splitlines() == ["path", "a/tile1.tif", "b/tile2.tif"]
         assert entities["tiles.csv"]["about"] == {"@id": group_id}
         assert entities["tiles.csv"]["contentSize"] == str((dest / "tiles.csv").stat().st_size)
@@ -675,7 +682,7 @@ class TestPreview:
         assert '<a href="Nuclei.csv">raw file</a>' in page
         assert '<a href="ro-crate-preview_files/config.yaml.html">view</a>' in page
         # The referenced input links to where it is.
-        assert f'<a href="{uri(input_tiff)}">open</a>' in page
+        assert '<a href="../input.tif">open</a>' in page
         assert not any("input.tif" in view.name for view in (dest / "ro-crate-preview_files").iterdir())
 
         table_view = (dest / "ro-crate-preview_files" / "Nuclei.csv.html").read_text(encoding="utf-8")

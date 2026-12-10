@@ -126,8 +126,9 @@ create_zarr_ro_crate(
 ```
 
 - `source_paths` — the images the store was made from: the store `isBasedOn`
-  them, referenced by their `file://` URI and not copied into the store; like
-  any file or folder the crate describes, they are among its root's `hasPart`. Many
+  them. They are not copied into the store, but described as files outside the
+  crate (see [Files outside the crate](#files-outside-the-crate)); like any file
+  or folder the crate describes, they are among its root's `hasPart`. Many
   images can be one group, as for `input_paths`.
 - `acquisition_metadata` — metadata of (some of) the sources, as `dict`s: an
   `Image acquisition` `CreateAction` (`#acquisition`) with the sources as
@@ -204,8 +205,9 @@ Run `create-ro-crate --help` for details.
 Only the workflow specification, the parameters file and metadata files are
 copied into the crate. Data inside `dest_path`, such as the outputs the workflow
 wrote there, is part of the crate where it is. Data outside it, typically the
-original input, is not copied but referenced by its `file://` URI (unless
-`copy_inputs` or `copy_outputs` is set):
+original input, is not copied (unless `copy_inputs` or `copy_outputs` is set)
+but described as a file outside the crate (see
+[Files outside the crate](#files-outside-the-crate)):
 
 ```
 crate/
@@ -276,8 +278,7 @@ the configs follow (`1.0.0rc1`). Software (e.g. the `software` of the run) gives
 its `version`.
 
 Folders (e.g. OME-Zarr) are `Dataset` entities, files `File` entities, with a
-path relative to the crate when they are in it and their `file://` URI when
-they are not. Their `encodingFormat` is an [EDAM](https://edamontology.org/)
+path relative to the crate when they are in it. Their `encodingFormat` is an [EDAM](https://edamontology.org/)
 format, from the file name: `format_3915` for Zarr, `format_3727` for OME-TIFF,
 `format_3591` for TIFF, and PNG, JPEG, HDF5, CSV, TSV, xlsx, JSON, YAML, XML and
 text. Files also give their IANA media type, and each EDAM format is a `WebPage`
@@ -294,7 +295,7 @@ are in `config.yaml` and the parameters file, which is `about` the run:
   "@type": "CreateAction",
   "name": "Run of config.yaml",
   "instrument": { "@id": "config.yaml" },
-  "object": [{ "@id": "file:///data/input.ome.zarr/" }],
+  "object": [{ "@id": "#input.ome.zarr" }],
   "result": [{ "@id": "output.ome.zarr/" }]
 },
 {
@@ -316,10 +317,11 @@ create_ro_crate("crate", "config.yaml",
 
 The group is a `Dataset` with the files as its `hasPart`; it is what the run's
 `object` (or `result`, or a store's `isBasedOn`) refers to. Each file is still
-its own entity. The `Dataset` is the files' common folder (its path in the
-crate, or its `file://` URI), listing only the files given, not everything in
-it. When that folder would be the crate itself (files in or copied to its root),
-the `Dataset` has a local id, `#dataset-` and its name.
+its own entity. The `Dataset` is the files' common folder, listing only the
+files given, not everything in it: in the crate, it has the folder's path as its
+id; outside it, a local id, `#dataset-` and its name, with the folder as its
+`localPath`. When that folder would be the crate itself (files in or copied to
+its root), the `Dataset` has that local id too.
 
 For hundreds of files, give the group a `list_file` name: the files are then not
 entities of the crate. Their paths, relative to the group's folder, are written
@@ -329,14 +331,15 @@ the group has no `hasPart`. A listed group is referenced, so it cannot be copied
 
 ```json
 {
-  "@id": "file:///data/tiles/",
+  "@id": "#dataset-Source%20tiles",
   "@type": "Dataset",
-  "name": "Source tiles"
+  "name": "Source tiles",
+  "localPath": "../data/tiles"
 },
 {
   "@id": "tiles.csv",
   "@type": "File",
-  "about": { "@id": "file:///data/tiles/" }
+  "about": { "@id": "#dataset-Source%20tiles" }
 }
 ```
 
@@ -344,13 +347,38 @@ Without `list_file`:
 
 ```json
 {
-  "@id": "file:///data/tiles/",
+  "@id": "#dataset-Source%20tiles",
   "@type": "Dataset",
   "name": "Source tiles",
   "description": "Tiles of the mosaic",
-  "hasPart": [{ "@id": "file:///data/tiles/tile1.tif" }, { "@id": "file:///data/tiles/tile2.tif" }]
+  "localPath": "../data/tiles",
+  "hasPart": [{ "@id": "#tile1.tif" }, { "@id": "#tile2.tif" }]
 }
 ```
+
+#### Files outside the crate
+
+Data outside the crate that is not copied into it, such as the original input
+or a store's source images, is described as RO-Crate describes data that is
+deliberately not present: a `File` or `Dataset` with a local `#` id, its name,
+and where it is as its `localPath`, relative to the crate (its absolute path
+only when it is on another drive). Such an entity is not a data entity, but it
+is one of the root's `hasPart` and the run's `object`, and it gets the same
+format, description and size as a file in the crate. Two files of one name (e.g.
+`tile1.tif` in two folders) get `#tile1.tif` and `#tile1.tif-2`.
+
+```json
+{
+  "@id": "#input.ome.zarr",
+  "@type": "Dataset",
+  "name": "input.ome.zarr",
+  "localPath": "../data/input.ome.zarr"
+}
+```
+
+The crate records no absolute paths (but for data on another drive), and stays valid when it is moved
+together with its data. The preview lists these with the other files and
+folders, links them at their `localPath` and summarises their content.
 
 #### Filled in automatically
 

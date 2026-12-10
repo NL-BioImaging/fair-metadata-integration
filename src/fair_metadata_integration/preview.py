@@ -35,9 +35,9 @@ class CratePreview(Preview):
         return entities, make_anchors(entities)
 
     def _views(self, anchors):
-        """Map the @id of each data entity with a text file source to (its view's path, its source)."""
+        """Map the @id of each file with a text file source to (its view's path, its source)."""
         views = {}
-        for entity in self.crate.data_entities:
+        for entity in files_and_folders(self.crate):
             source = local_source(entity)
             if source is not None and is_text_file(source):
                 views[entity.id] = (f'{VIEWS_DIR}/{anchors[entity.id]}.html', Path(source))
@@ -47,7 +47,7 @@ class CratePreview(Preview):
         """Yield the (path, HTML) of the view of each text file."""
         entities, anchors = self._index()
         for entity_id, (view_path, source) in self._views(anchors).items():
-            yield view_path, render_view(entity_id, anchors[entity_id], source)
+            yield view_path, render_view(entity_id, anchors[entity_id], source, entities[entity_id].get('localPath'))
 
     def stream(self, chunk_size=8192):
         yield self.id, self.generate_html().encode('utf-8')
@@ -79,13 +79,21 @@ class CratePreview(Preview):
             parts.append(f'<p class="description">{html.escape(str(description))}</p>')
         parts.append('<p>Machine-readable metadata: <a href="ro-crate-metadata.json">ro-crate-metadata.json</a></p>')
         parts.append('<h2>Root dataset</h2>' + section(root))
-        if crate.data_entities:
+        files = files_and_folders(crate)
+        contextual = [e for e in crate.contextual_entities if e not in files]
+        if files:
             parts.append('<h2>Files and folders</h2>')
-            parts.extend(section(e, local_source(e)) for e in crate.data_entities)
-        if crate.contextual_entities:
+            parts.extend(section(e, local_source(e)) for e in files)
+        if contextual:
             parts.append('<h2>Contextual entities</h2>')
-            parts.extend(section(e) for e in crate.contextual_entities)
+            parts.extend(section(e) for e in contextual)
         return PAGE.format(title=title, style=STYLE, main_class='', body='\n'.join(parts))
+
+
+def files_and_folders(crate):
+    """The crate's data entities, and the files and folders it describes that are deliberately not in it (a local
+    '#' id with a localPath)."""
+    return crate.data_entities + [entity for entity in crate.contextual_entities if entity.get('localPath')]
 
 
 def local_source(entity):
@@ -179,6 +187,8 @@ def render_entity(entity, entities, anchors, extra_terms, source=None, view=None
     entity_id = entity['@id']
     types = entity.get('@type', [])
     types = types if isinstance(types, list) else [types]
+    # where the file is: in the crate, at its id; deliberately not in it, at its localPath
+    location = entity.get('localPath') or entity_id
     meta = [f'<code>{html.escape(entity_id)}</code>']
     if re.match(r'^(https?|ftp)://', entity_id):
         meta = [f'<a href="{html.escape(entity_id)}">{meta[0]}</a>']
@@ -186,9 +196,9 @@ def render_entity(entity, entities, anchors, extra_terms, source=None, view=None
         meta.append(', '.join(render_term(t, extra_terms) for t in types))
     if view:
         meta.append(f'<a href="{html.escape(quote(view))}">view</a>')
-        meta.append(f'<a href="{html.escape(file_href(entity_id))}">raw file</a>')
+        meta.append(f'<a href="{html.escape(file_href(location))}">raw file</a>')
     elif source is not None:
-        meta.append(f'<a href="{html.escape(file_href(entity_id))}">open</a>')
+        meta.append(f'<a href="{html.escape(file_href(location))}">open</a>')
     rows = ''.join(
         f'<dt>{render_term(key, extra_terms)}</dt><dd>{render_value(value, entities, anchors)}</dd>'
         for key, value in entity.items() if key not in ('@id', '@type')
@@ -344,9 +354,14 @@ def is_absolute_uri(value):
     return re.match(r'^[a-z][a-z0-9+.-]*:', value, re.IGNORECASE) is not None
 
 
-def file_href(entity_id, base=''):
-    """Link to a file or folder in the crate, relative to *base*; absolute URIs are kept as they are."""
-    return entity_id if is_absolute_uri(entity_id) else base + quote(entity_id)
+def file_href(location, base=''):
+    """Link to a file or folder by its path relative to the crate, from *base* in the crate; absolute URIs are kept
+    as they are, and an absolute path (a localPath on another drive) becomes its file URI."""
+    if Path(location).is_absolute():    # before URIs: a drive letter looks like a URI scheme
+        return Path(location).as_uri()
+    if is_absolute_uri(location):
+        return location
+    return base + quote(location)
 
 
 def is_text_file(source):
@@ -369,11 +384,12 @@ def is_text_file(source):
     return True
 
 
-def render_view(entity_id, anchor, source):
-    """Browsable HTML of a text file: a table for CSV/TSV, a tree for JSON/YAML, the text itself otherwise."""
+def render_view(entity_id, anchor, source, location=None):
+    """Browsable HTML of a text file: a table for CSV/TSV, a tree for JSON/YAML, the text itself otherwise.
+    *location* is its localPath, for a file deliberately not in the crate."""
     name = html.escape(entity_id)
     back = f'../ro-crate-preview.html#{quote(anchor)}'
-    raw = file_href(entity_id, '../')
+    raw = file_href(location or entity_id, '../')
     parts = [f'<p class="nav"><a href="{html.escape(back)}">&larr; Back to the crate</a> &middot; '
              f'<a href="{html.escape(raw)}">raw file</a></p>', f'<h1>{name}</h1>']
     try:

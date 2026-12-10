@@ -67,7 +67,7 @@ class TestCrateWithoutWorkflow:
         create_ro_crate(dest, make_bilayers_config(tmp_path), [store], gen_preview=False)
 
         entities = read_entities(dest)
-        assert {'@id': NGFF_05} in as_list(entities[store.resolve().as_uri() + '/']['conformsTo'])
+        assert {'@id': NGFF_05} in as_list(entities['#input.ome.zarr']['conformsTo'])
         assert entities[NGFF_05]['version'] == '0.5'
 
 
@@ -162,13 +162,14 @@ class TestStoreProvenance:
                              gen_preview=False)
 
         entities = read_entities(store)
-        sources = [{'@id': path.resolve().as_uri()} for path in source_paths]
+        # deliberately not in the crate: a local id, and where it is relative to the store
+        sources = [{'@id': '#tile1.tiff'}, {'@id': '#tile2.tiff'}]
         root = entities['./']
         assert root['isBasedOn'] == sources
-        # referenced, not copied, and parts of the crate as data entities must be
         assert all(source in as_list(root['hasPart']) for source in sources)
         assert not (store / 'tile1.tiff').exists()
-        assert entities[sources[0]['@id']]['@type'] == 'File'
+        assert entities['#tile1.tiff']['@type'] == 'File'
+        assert entities['#tile1.tiff']['localPath'] == '../../tile1.tiff'
         ROCrate(store)
         assert root['mentions'] == [{'@id': '#acquisition'}, {'@id': '#derivation'}]
         assert root['datePublished'] == '2026-11-05T16:00:00'
@@ -206,7 +207,8 @@ class TestStoreProvenance:
                              derivation={'name': 'Fusion to OME-Zarr'}, gen_preview=False)
 
         entities = read_entities(store)
-        group_id = (tmp_path / 'tiles').resolve().as_uri() + '/'
+        group_id = '#dataset-Source%20tiles'
+        assert entities[group_id]['localPath'] == '../../tiles'
         assert entities['./']['isBasedOn'] == {'@id': group_id}
         assert entities['#derivation']['object'] == {'@id': group_id}
         if list_file:
@@ -214,10 +216,39 @@ class TestStoreProvenance:
             assert entities[list_file]['about'] == {'@id': group_id}
             assert 'hasPart' not in entities[group_id]
         else:
-            assert entities[group_id]['hasPart'] == [{'@id': path.resolve().as_uri()} for path in source_paths]
+            assert entities[group_id]['hasPart'] == [{'@id': '#tile1.tiff'}, {'@id': '#tile2.tiff'}]
         assert entities[group_id]['@type'] == 'Dataset'
         assert {'@id': group_id} in as_list(entities['./']['hasPart'])
         ROCrate(store)
+
+    def test_sources_of_the_same_name(self, tmp_path):
+        # tile1.tiff in two folders: two entities, each where it is
+        store = make_ome_zarr_v3(tmp_path / 'fused.ome.zarr')
+        source_paths = [tmp_path / 'a' / 'tile1.tiff', tmp_path / 'b' / 'tile1.tiff']
+        for path in source_paths:
+            path.parent.mkdir()
+            path.write_bytes(b'II*\x00')
+
+        create_zarr_ro_crate(store, source_paths=source_paths + source_paths[:1], gen_preview=False)
+
+        entities = read_entities(store)
+        assert entities['./']['isBasedOn'] == [{'@id': '#tile1.tiff'}, {'@id': '#tile1.tiff-2'}, {'@id': '#tile1.tiff'}]
+        assert entities['#tile1.tiff']['localPath'] == '../a/tile1.tiff'
+        assert entities['#tile1.tiff-2']['localPath'] == '../b/tile1.tiff'
+        assert entities['#tile1.tiff']['contentSize'] == '4'
+        ROCrate(store)
+
+    def test_preview_summarises_and_links_sources(self, tmp_path):
+        # a source is not in the crate, but the preview still lists it with the files, linked where it is
+        store = make_ome_zarr_v3(tmp_path / 'output' / 'fused.ome.zarr')
+        source = make_ome_zarr_v3(tmp_path / 'raw scan.ome.zarr')
+
+        create_zarr_ro_crate(store, source_paths=[source])
+
+        page = (store / 'ro-crate-preview.html').read_text(encoding='utf-8')
+        files = page[page.index('<h2>Files and folders</h2>'):page.index('<h2>Contextual entities</h2>')]
+        assert '#raw%20scan.ome.zarr' in files
+        assert '<a href="../../raw%20scan.ome.zarr">open</a>' in files
 
     def test_acquisition_without_instrument_or_sources(self, tmp_path):
         store = make_ome_zarr_v3(tmp_path / 'fused.ome.zarr')

@@ -360,18 +360,19 @@ def add_data_entity(crate, path, crate_path, copy=False):
     """Add *path* to the crate: a folder (e.g. OME-Zarr) as a Dataset, a file (e.g. TIFF, CSV) as a File.
 
     Data inside *crate_path* is part of the crate where it is, and is not copied. Data
-    outside it, such as the original input image, is referenced by its file URI rather
-    than copied into the crate, unless *copy* is set: then it is copied to the crate root.
+    outside it, such as the original input image, is not copied either, unless *copy* is
+    set (then it is copied to the crate root): it is described as deliberately not in the
+    crate, see :func:`add_local_entity`.
     An OME-Zarr store conforms to the OME-NGFF version it states.
     """
     properties = get_encoding_format_property(crate, str(path))
-    add = crate.add_dataset if os.path.isdir(path) else crate.add_file
     rel_path = relative_path_inside(path, crate_path)
     if rel_path is None and copy:
         rel_path = os.path.basename(str(path).rstrip('\\/'))
     if rel_path is None:
-        entity = add(source=Path(path).resolve().as_uri(), properties=properties)
+        entity = add_local_entity(crate, path, crate_path, properties)
     else:
+        add = crate.add_dataset if os.path.isdir(path) else crate.add_file
         entity = add(source=path, dest_path=rel_path, properties=properties)
     add_ngff_conformance(crate, entity, path)
     # what RO-Crate recommends for every data entity, from the path; a caller can give better
@@ -380,6 +381,49 @@ def add_data_entity(crate, path, crate_path, copy=False):
     if os.path.isfile(path):
         entity['contentSize'] = str(os.path.getsize(path))
     return entity
+
+
+class LocalEntity(ContextEntity):
+    """A file or folder that is deliberately not in the crate; it keeps the path it was made from as its
+    *source*, so the preview can summarise its content."""
+
+    def __init__(self, crate, identifier, properties, source):
+        super().__init__(crate, identifier, properties)
+        self.source = source
+
+
+def add_local_entity(crate, path, crate_path, properties=None):
+    """Add *path*, a file or folder outside the crate that is not copied into it, and return its entity.
+
+    As RO-Crate describes data that is deliberately not present: a File or Dataset with a
+    local '#' id (its name), and its location as its localPath, relative to the crate (see
+    :func:`local_path`). It is not a data entity, but it is still one of the root's parts.
+    """
+    location = local_path(path, crate_path)
+    name = os.path.basename(str(path).rstrip('\\/'))
+    identifier, n = f'#{quote(name)}', 2
+    while (existing := crate.get(identifier)) is not None:
+        if existing.get('localPath') == location:
+            return existing
+        # another file of that name: e.g. tile1.tif in two folders
+        identifier, n = f'#{quote(name)}-{n}', n + 1
+    entity = crate.add(LocalEntity(crate, identifier, {
+        '@type': 'Dataset' if os.path.isdir(path) else 'File', 'localPath': location, **(properties or {})},
+        source=Path(path).resolve()))
+    crate.root_dataset.append_to('hasPart', entity)
+    return entity
+
+
+def local_path(path, crate_path=None):
+    """Where *path* is, relative to *crate_path* (e.g. '../tiles/tile1.tif'), with '/' as separator; its absolute
+    path when there is no crate path, or when they are on different drives."""
+    path = Path(path).resolve()
+    if crate_path is not None:
+        try:
+            return Path(os.path.relpath(path, Path(crate_path).resolve())).as_posix()
+        except ValueError:
+            pass
+    return path.as_posix()
 
 
 def data_description(path):
@@ -394,9 +438,10 @@ def add_data_group(crate, item, add_entity, crate_path=None, copy=False):
     """The entity *add_entity(path)* adds for a path; for a group of paths, a Dataset with their entities as its parts.
 
     A group is a mapping of its 'name', 'paths' and optionally 'description' and 'list_file'.
-    The Dataset is the files' common folder (see :func:`group_folder_id`), or else a local
-    '#dataset-' id. With a 'list_file' name, the files are not entities: their paths, relative
-    to that folder, are written to that CSV file in *crate_path*, which is about the Dataset.
+    The Dataset is the files' common folder in the crate (see :func:`group_folder_id`), or else
+    a local '#dataset-' id; a folder outside the crate is its localPath. With a 'list_file' name,
+    the files are not entities: their paths, relative to that folder, are written to that CSV
+    file in *crate_path*, which is about the Dataset.
     """
     if not isinstance(item, Mapping):
         return add_entity(item)
@@ -406,11 +451,13 @@ def add_data_group(crate, item, add_entity, crate_path=None, copy=False):
     if list_file and copy:
         raise ValueError('A group listed in a file is referenced, not copied')
     members = [] if list_file else [add_entity(path) for path in item['paths']]
-    identifier = group_folder_id(item['paths'], crate_path, copy)
+    identifier, location = group_folder_id(item['paths'], crate_path, copy)
     # two groups in one folder must not merge into one entity
     if identifier is None or crate.get(identifier) is not None:
         identifier = f'#dataset-{quote(str(item["name"]))}'
     group = crate.add(ContextEntity(crate, identifier, {'@type': 'Dataset', 'name': str(item['name'])}))
+    if location is not None:
+        group['localPath'] = location
     if item.get('description'):
         group['description'] = str(item['description'])
     if members:
@@ -423,31 +470,33 @@ def add_data_group(crate, item, add_entity, crate_path=None, copy=False):
         list_entity['description'] = f'The paths of the {len(item["paths"])} files of {item["name"]}, relative to its folder'
         list_entity['contentSize'] = str(os.path.getsize(list_path))
     root_parts = crate.root_dataset.get('hasPart', [])
-    # a '#' id is contextual, so its files must stay the root's parts to be data entities
-    if not identifier.startswith('#') and all(member in root_parts for member in members):
+    # a '#' id is contextual, so data entities among its files must stay the root's parts to be data entities
+    if ((not identifier.startswith('#') or all(member.id.startswith('#') for member in members))
+            and all(member in root_parts for member in members)):
         crate.root_dataset['hasPart'] = [part for part in root_parts if part not in members]
         crate.root_dataset.append_to('hasPart', group)
     return group
 
 
 def group_folder_id(paths, crate_path=None, copy=False):
-    """The id of the folder holding all *paths*: relative when it is in *crate_path*, else its file URI.
+    """The (id, localPath) of the folder holding all *paths*: its id relative to *crate_path* when it is in the
+    crate, else its location (see :func:`local_path`), as the folder is not in the crate.
 
-    None when that folder would be the crate itself: the paths are in its root, are copied
-    there (*copy*), lie both in and outside it, or are on different drives.
+    (None, None) when that folder would be the crate itself: the paths are in its root, are
+    copied there (*copy*), lie both in and outside it, or are on different drives.
     """
     folder = common_folder(paths)
     if folder is None:
-        return None
+        return None, None
     if crate_path is None:
-        return folder.as_uri().rstrip('/') + '/'
+        return None, local_path(folder)
     relative = relative_path_inside(folder, crate_path)
     if relative is not None:
-        return relative + '/'
+        return relative + '/', None
     any_inside = any(relative_path_inside(path, crate_path) is not None for path in paths)
     if copy or any_inside or folder == Path(crate_path).resolve():
-        return None
-    return folder.as_uri().rstrip('/') + '/'
+        return None, None
+    return None, local_path(folder, crate_path)
 
 
 def common_folder(paths):
