@@ -276,6 +276,11 @@ class TestStoreProvenance:
         page = (store / 'ro-crate-preview.html').read_text(encoding='utf-8')
         files = page[page.index('<h2>Files and folders</h2>'):page.index('<h2>Contextual entities</h2>')]
         assert f'<a href="{zarr_url}">' in files and 'cells' in files      # linked, and summarised from the copy
+        # a button copies its URL: shown by the page's one script, where the browser allows copying
+        assert f'<button type="button" class="copy" data-copy="{zarr_url}" title="Copy URL" aria-label="Copy URL" hidden>' in files
+        assert page.count('<script>') == 1 and 'navigator.clipboard' in page
+        assert not any('<script>' in view.read_text(encoding='utf-8')
+                       for view in (store / 'ro-crate-preview_files').glob('*.html'))
         ROCrate(store)
 
         with pytest.raises(ValueError):

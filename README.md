@@ -220,11 +220,14 @@ crate/
 
 `ro-crate-preview.html` is the human-readable
 [RO-Crate Website](https://www.researchobject.org/ro-crate/specification/1.3/structure.html)
-for the crate: a static HTML page (no scripts) with a section for every entity
+for the crate: a static HTML page with a section for every entity
 and all its properties. References between entities link to each other's
 section, so you can follow e.g. the run to the workflow and on to the files it
 produced; external URIs, types and property names link to their
-definitions. Files and folders also get a summary of their content:
+definitions. One click selects a URL; data on the web also gets a copy icon,
+which copies its URL. That button is the page's only script, which is only
+there when such data is, and the page works the same without it.
+Files and folders also get a summary of their content:
 
 - CSV and TSV files: number of rows and columns, and the column names (with
   their types, for CellProfiler's `# header` line).

@@ -87,7 +87,10 @@ class CratePreview(Preview):
         if contextual:
             parts.append('<h2>Contextual entities</h2>')
             parts.extend(section(e) for e in contextual)
-        return PAGE.format(title=title, style=STYLE, main_class='', body='\n'.join(parts))
+        body = '\n'.join(parts)
+        # the script only where there is a URL to copy
+        return PAGE.format(title=title, style=STYLE, main_class='', body=body,
+                           script=COPY_SCRIPT if 'class="copy"' in body else '')
 
 
 def files_and_folders(crate):
@@ -192,7 +195,12 @@ def render_entity(entity, entities, anchors, extra_terms, source=None, view=None
     location = entity.get('localPath') or entity_id
     meta = [f'<code>{html.escape(entity_id)}</code>']
     if re.match(r'^(https?|ftp)://', entity_id):
-        meta = [f'<a href="{html.escape(entity_id)}">{meta[0]}</a>']
+        # one click selects the whole URL
+        meta = [f'<a href="{html.escape(entity_id)}"><code class="url">{html.escape(entity_id)}</code></a>']
+        if {'File', 'Dataset'} & set(types):
+            # data on the web: a button copies where it is (shown by the page's script, hidden without it)
+            meta[0] += (f' <button type="button" class="copy" data-copy="{html.escape(entity_id)}" title="Copy URL"'
+                        f' aria-label="Copy URL" hidden>{COPY_ICON}{COPIED_ICON}</button>')
     if types:
         meta.append(', '.join(render_term(t, extra_terms) for t in types))
     if view:
@@ -406,7 +414,7 @@ def render_view(entity_id, anchor, source, location=None):
             parts.append(f'<pre>{html.escape(text[:MAX_VIEW_BYTES])}</pre>')
     except (OSError, ValueError, csv.Error) as error:
         parts.append(f'<p class="note">The file could not be read: {html.escape(str(error))}</p>')
-    return PAGE.format(title=name, style=STYLE, main_class='wide', body='\n'.join(parts))
+    return PAGE.format(title=name, style=STYLE, main_class='wide', body='\n'.join(parts), script='')
 
 
 def render_structured_view(source):
@@ -638,6 +646,33 @@ pre { background: var(--card); border: 1px solid var(--line); border-radius: 6px
 .table-view th { position: sticky; top: 0; background: var(--card); white-space: nowrap; }
 .table-view tr.types th { top: 1.75em; color: var(--muted); font-weight: normal; }
 .table-view td { white-space: nowrap; }
+code.url { user-select: all; }
+button.copy { padding: 2px; line-height: 0; vertical-align: middle; color: var(--muted); background: none;
+  border: 1px solid transparent; border-radius: 3px; cursor: pointer; }
+button.copy:hover, button.copy:focus-visible { color: var(--accent); border-color: var(--line); }
+button.copy svg { width: 14px; height: 14px; }
+button.copy .copied, button.copy.done .to-copy { display: none; }
+button.copy.done .copied { display: inline; color: var(--accent); }
+"""
+
+# Icons of the Copy URL button: two sheets, and a check mark once copied
+COPY_ICON = ('<svg class="to-copy" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"'
+             ' aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="9" rx="1.5"/>'
+             '<path d="M10.5 3.5v-.5a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 3v6A1.5 1.5 0 0 0 4 10.5h.5"/></svg>')
+COPIED_ICON = ('<svg class="copied" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"'
+               ' aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg>')
+
+# The page's only script: shows the Copy URL buttons, where the browser lets a page copy to the clipboard.
+# The page works the same without it.
+COPY_SCRIPT = """<script>
+if (navigator.clipboard) {
+  for (const button of document.querySelectorAll('button.copy')) {
+    button.hidden = false;
+    button.addEventListener('click', () => navigator.clipboard.writeText(button.dataset.copy).then(
+      () => { button.classList.add('done'); setTimeout(() => button.classList.remove('done'), 1500); }));
+  }
+}
+</script>
 """
 
 PAGE = """<!DOCTYPE html>
@@ -653,6 +688,6 @@ PAGE = """<!DOCTYPE html>
 <main class="{main_class}">
 {body}
 </main>
-</body>
+{script}</body>
 </html>
 """

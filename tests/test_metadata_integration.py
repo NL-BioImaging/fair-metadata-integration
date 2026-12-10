@@ -1,6 +1,7 @@
 import json
 from urllib.parse import quote
 import os
+import re
 from pathlib import Path
 import pytest
 from rocrate.rocrate import ROCrate
@@ -638,8 +639,12 @@ class TestPreview:
 
         # The metadata and preview files themselves are linked, not described.
         assert '<a href="ro-crate-metadata.json">' in page
+        # one click selects a URL; only data on the web gets a Copy URL button, and so the page a script
+        assert '<code class="url">https://w3id.org/workflowhub/workflow-ro-crate/1.1</code>' in page
+        assert 'class="copy"' not in page and "<script>" not in page
         for entity_id in TestCreateRoCrate._read_ids(dest) - {"ro-crate-metadata.json", "ro-crate-preview.html"}:
-            assert f"<code>{entity_id}</code>" in page, f"entity '{entity_id}' missing from the preview"
+            assert re.search(rf'<code( class="url")?>{re.escape(entity_id)}</code>', page), \
+                f"entity '{entity_id}' missing from the preview"
         # The root dataset's mention of the run links to the run's section.
         assert '<a href="#run">Run of config.yaml</a>' in page
         assert '<section class="entity" id="run">' in page
