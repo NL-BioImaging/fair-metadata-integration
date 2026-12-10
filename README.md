@@ -445,6 +445,11 @@ pip install -e ".[test]"
 pytest
 ```
 
+Design notes and plans are in [`docs/`](docs/): how SEEK, the RO-Crates and the
+BioImage Archive link ([linking-records.md](docs/linking-records.md)), and the
+planned packaging of a study as one ISA RO-Crate
+([packaging-design.md](docs/packaging-design.md)).
+
 To inspect an example crate (OME-Zarr input, OME-Zarr and CellProfiler CSV
 outputs), `test_example_crate` writes one and prints its path and that of its
 preview; pytest keeps the folders of its last three runs. Run the test module as

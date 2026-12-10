@@ -5,7 +5,7 @@ How the records of one imaging study link to each other: the ISA records in
 store, a package RO-Crate of the whole study, and its
 [BioImage Archive](https://www.ebi.ac.uk/bioimage-archive/) submission. It is a
 design note for packaging work in this repository, not a description of what is
-implemented.
+implemented; the [packaging design](packaging-design.md) is the plan.
 
 ## The chicken-and-egg problem
 
@@ -61,24 +61,21 @@ fragile.
   local `#` id and its `localPath` relative to the crate; a published source
   has its URL as its id. See "Files outside the crate" and "Data on the web" in
   the [README](../README.md).
-- **No `part_of` at conversion.** A link from an OME-Zarr crate up to its SEEK
-  assay would need the assay's URL at conversion time, which an automated
-  pipeline does not have. The package crate links down to the OME-Zarr crates
-  instead.
-- **Packaging is the missing piece.** A function that takes a SEEK
-  investigation (by URL), maps its studies and assays to `Dataset`s of the ISA
-  RO-Crate profile, and places the OME-Zarr stores under their assays as nested
-  crates.
-- **ISA RO-Crate profile.** The package crate should follow the existing ISA
-  RO-Crate profile, which DataPLANT's ARC (Annotated Research Context) uses
-  for the same structure, so existing tools can read it.
+- **`part_of` at packaging, not at conversion.** A link from an OME-Zarr crate
+  up to its SEEK assay would need the assay's URL at conversion time, which an
+  automated pipeline does not have, so the converter does not write one. The
+  packaging step knows both, and stamps each nested crate with `isPartOf` its
+  SEEK assay; the package crate itself links down to the nested crates.
+- **Packaging is the missing piece**: `create_ro_crate()` with an
+  `investigation`, following the ISA RO-Crate profile (which DataPLANT's ARC
+  uses for the same structure) on RO-Crate 1.3. See the
+  [packaging design](packaging-design.md).
 
 ## To check before relying on this
 
-- What the ISA RO-Crate profile requires of the investigation, study and assay
-  `Dataset`s, and how it marks nested crates.
 - The BioImage Archive's current submission format for links to related
   records, and whether it treats RO-Crates as more than plain files.
+- See also the open points of the [packaging design](packaging-design.md).
 - Whether the SEEK instance can snapshot an investigation with a DOI (FAIRDOMHub
   can), to link a fixed version rather than a record that keeps changing.
 
