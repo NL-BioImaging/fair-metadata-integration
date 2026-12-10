@@ -55,6 +55,8 @@ class CratePreview(Preview):
             yield view_path, page.encode('utf-8')
 
     def write(self, dest_base):
+        # the crate's folder: the root's content (e.g. an OME-Zarr store) is summarised from it
+        self.crate_folder = Path(dest_base)
         for path, content in self.stream():
             out_path = Path(dest_base) / path
             out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -78,7 +80,9 @@ class CratePreview(Preview):
         if description:
             parts.append(f'<p class="description">{html.escape(str(description))}</p>')
         parts.append('<p>Machine-readable metadata: <a href="ro-crate-metadata.json">ro-crate-metadata.json</a></p>')
-        parts.append('<h2>Root dataset</h2>' + section(root))
+        crate_folder = getattr(self, 'crate_folder', None) or getattr(crate, 'source', None)
+        root_source = Path(crate_folder) if crate_folder is not None and Path(crate_folder).is_dir() else None
+        parts.append('<h2>Root dataset</h2>' + section(root, root_source))
         # an ISA investigation's studies and assays, in their order (also when they are folders)
         isa = [e for e in crate.get_entities() if e.get('additionalType') in ('Study', 'Assay')]
         isa.sort(key=lambda e: e.get('additionalType') != 'Study')
@@ -212,7 +216,7 @@ def render_entity(entity, entities, anchors, extra_terms, source=None, view=None
     if view:
         meta.append(f'<a href="{html.escape(quote(view))}">view</a>')
         meta.append(f'<a href="{html.escape(file_href(location))}">raw file</a>')
-    elif source is not None:
+    elif source is not None and entity_id != './':
         meta.append(f'<a href="{html.escape(file_href(location))}">open</a>')
     if source is not None and entity_id != './' and (Path(source) / 'ro-crate-preview.html').is_file():
         # a nested crate: its own preview

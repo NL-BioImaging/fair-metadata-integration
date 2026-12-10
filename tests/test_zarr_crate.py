@@ -88,6 +88,26 @@ class TestCreateZarrRoCrate:
         assert {'@id': NGFF_05} in as_list(root['conformsTo'])
         assert (store / 'ro-crate-preview.html').exists()
 
+    def test_preview_summarises_the_store(self, store):
+        labels = store / 'labels'
+        (labels / 'nuclei').mkdir(parents=True)
+        (labels / 'zarr.json').write_text(json.dumps({'zarr_format': 3, 'node_type': 'group',
+                                                      'attributes': {'ome': {'labels': ['nuclei']}}}))
+        create_zarr_ro_crate(store)
+
+        page = (store / 'ro-crate-preview.html').read_text(encoding='utf-8')
+        root_section = page[page.index('<h2>Root dataset</h2>'):]
+        root_section = root_section[:root_section.index('</section>')]
+        assert '<strong>OME-Zarr 0.5</strong>' in root_section
+        assert 'Axes: c, y (micrometer), x (micrometer)' in root_section
+        assert 'Label images: nuclei' in root_section
+        assert '>open</a>' not in root_section
+
+    def test_preview_of_a_crate_that_is_no_store_has_no_summary(self, tmp_path):
+        create_ro_crate(tmp_path)
+        page = (tmp_path / 'ro-crate-preview.html').read_text(encoding='utf-8')
+        assert 'class="details"' not in page
+
     def test_store_is_left_as_it_is(self, store):
         before = {p.relative_to(store): p.read_bytes() for p in store.rglob('*') if p.is_file()}
         create_zarr_ro_crate(store, gen_preview=False)
