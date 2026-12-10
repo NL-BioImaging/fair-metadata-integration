@@ -1,0 +1,38 @@
+flowchart LR
+    subgraph S1["① FAIRDOM SEEK — planning (ISA)"]
+        direction TB
+        INV["Investigation"] --> STU["Study"] --> ASY["Assay"]
+    end
+
+    subgraph S2["② Acquisition and conversion"]
+        direction TB
+        SRC["Source images<br/>(microscope files)"]
+        ZARR["scan.ome.zarr/<br/><b>OME-Zarr RO-Crate</b><br/><i>sources · acquisition · conversion</i>"]
+        SRC -- "isBasedOn<br/>#id + localPath, or URL" --> ZARR
+    end
+
+    subgraph S3["③ Package RO-Crate — ISA RO-Crate profile"]
+        direction TB
+        PINV["Investigation<br/>(root dataset)"] -- hasPart --> PSTU["Study (Dataset)"]
+        PSTU -- hasPart --> PASY["Assay (Dataset)"]
+        PASY -- "hasPart" --> NEST["scan.ome.zarr/<br/>(nested crate)"]
+    end
+
+    BIA[("④ BioImage Archive<br/>study S-BIAD…")]
+
+    S1 -. "sameAs / identifier<br/>per investigation, study, assay" .- S3
+    S2 == "nested, as it is" ==> S3
+    S3 == "submitted as" ==> BIA
+    S1 <-. "SEEK URL in the submission<br/>⑤ S-BIAD… added to SEEK afterwards" .-> BIA
+
+    classDef seek fill:#e8f1fb,stroke:#2a6f97,color:#1b3a4f
+    classDef crate fill:#eef7ee,stroke:#3c8c4a,color:#1f4a27
+    classDef src fill:#f3f0fa,stroke:#7a5fb0,color:#35255a
+    classDef bia fill:#fdf1e6,stroke:#c46a1b,color:#5a3208
+    class INV,STU,ASY seek
+    class ZARR,NEST,PINV,PSTU,PASY crate
+    class SRC src
+    class BIA bia
+    style S1 fill:#f7fafd,stroke:#2a6f97
+    style S2 fill:#fafafa,stroke:#999
+    style S3 fill:#f6fbf6,stroke:#3c8c4a
