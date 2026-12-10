@@ -1,6 +1,6 @@
 # Packaging a study as one RO-Crate: design and plan
 
-Status: **agreed design, not implemented yet.** See
+Status: **implemented** (steps 1–7 below; the RO-Crate validator has not been run). See
 [Linking SEEK, RO-Crates and the BioImage Archive](linking-records.md) for why
 the records link the way they do.
 
@@ -89,10 +89,13 @@ package/                          ← investigation crate (ISA)
   files stay parts of the root, so they stay data entities.
 - Study `hasPart` assays, assay `hasPart` its data, investigation `hasPart`
   studies.
-- **Single run, flat folder** (the common case, e.g. one conversion or one
-  segmentation): one call with both the workflow and `investigation` gives one
-  crate whose root is the investigation and which holds `#run`; the assay
-  holding the run's data `mentions` it.
+- **Single run, flat folder** (the common case, e.g. one segmentation): one
+  call with both the workflow and `investigation` gives one crate whose root is
+  the investigation and which holds `#run`; the assay holding the run's data
+  (or a folder with it, e.g. the store whose `labels/` it wrote) `mentions` it.
+- **Single conversion**: `create_zarr_ro_crate(..., investigation=...)` makes
+  the store's own crate the package, the store being the flat folder; an assay
+  given no data `mentions` the store's `#acquisition` and `#derivation`.
 - **Several runs**: each run keeps its own crate, written when it ran, in its
   own folder; the package crate is written over them.
 

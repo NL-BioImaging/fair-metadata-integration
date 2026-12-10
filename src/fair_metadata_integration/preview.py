@@ -79,8 +79,14 @@ class CratePreview(Preview):
             parts.append(f'<p class="description">{html.escape(str(description))}</p>')
         parts.append('<p>Machine-readable metadata: <a href="ro-crate-metadata.json">ro-crate-metadata.json</a></p>')
         parts.append('<h2>Root dataset</h2>' + section(root))
-        files = files_and_folders(crate)
-        contextual = [e for e in crate.contextual_entities if e not in files]
+        # an ISA investigation's studies and assays, in their order (also when they are folders)
+        isa = [e for e in crate.get_entities() if e.get('additionalType') in ('Study', 'Assay')]
+        isa.sort(key=lambda e: e.get('additionalType') != 'Study')
+        files = [e for e in files_and_folders(crate) if e not in isa]
+        contextual = [e for e in crate.contextual_entities if e not in files and e not in isa]
+        if isa:
+            parts.append('<h2>Studies and assays</h2>')
+            parts.extend(section(e, local_source(e)) for e in isa)
         if files:
             parts.append('<h2>Files and folders</h2>')
             parts.extend(section(e, local_source(e)) for e in files)
@@ -208,6 +214,10 @@ def render_entity(entity, entities, anchors, extra_terms, source=None, view=None
         meta.append(f'<a href="{html.escape(file_href(location))}">raw file</a>')
     elif source is not None:
         meta.append(f'<a href="{html.escape(file_href(location))}">open</a>')
+    if source is not None and entity_id != './' and (Path(source) / 'ro-crate-preview.html').is_file():
+        # a nested crate: its own preview
+        meta.append(f'<a href="{html.escape(file_href(location.rstrip("/") + "/ro-crate-preview.html"))}">'
+                    f'its crate</a>')
     rows = ''.join(
         f'<dt>{render_term(key, extra_terms)}</dt><dd>{render_value(value, entities, anchors)}</dd>'
         for key, value in entity.items() if key not in ('@id', '@type')

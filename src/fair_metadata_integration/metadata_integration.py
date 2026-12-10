@@ -12,6 +12,8 @@ from rocrate.model import ComputerLanguage, ContextEntity
 
 from .bilayers import unknown_value_names
 from .files import write_parameters, write_path_list
+from .isa import (RO_CRATE_PROFILE, add_investigation, add_part_of, check_investigation, is_nested_crate,
+                  nested_crate_folder)
 from .licenses import COMMON_LICENSES, DEFAULT_LICENSE
 from .preview import CratePreview, zarr_attributes
 from .provenance import add_acquisition, add_action_times, add_derivation, add_measurements, add_software
@@ -50,7 +52,8 @@ EXTRA_TERMS = {
 def create_ro_crate(dest_path, workflow_schema_filename=None, input_paths=(), output_paths=(), metadata_paths=(),
                     parameters=None, copy_inputs=False, copy_outputs=False, gen_preview=True,
                     name=None, description=None, metadata_conforms_to=None, ome_version=None,
-                    run_name=None, start_time=None, end_time=None, software=None, license=None):
+                    run_name=None, start_time=None, end_time=None, software=None, license=None,
+                    part_of=None, investigation=None):
     """Write an RO-Crate to *dest_path*; return the crate.
 
     With a bilayers workflow *workflow_schema_filename* it is a Workflow Run Crate for a run
@@ -68,8 +71,9 @@ def create_ro_crate(dest_path, workflow_schema_filename=None, input_paths=(), ou
     the path of a YAML or JSON file of one, which is then also added to the crate. They need
     a workflow to be the values of.
 
-    Inputs and outputs outside *dest_path* are referenced by their file URI, unless
-    *copy_inputs* / *copy_outputs* is set: then they are copied to the crate root.
+    Inputs and outputs outside *dest_path* are not copied, unless *copy_inputs* /
+    *copy_outputs* is set (then they are copied to the crate root): they are described as
+    data deliberately not in the crate, or by their URL when given as one.
 
     *name* and *description* are those of the crate's root dataset; the description defaults
     to what the crate holds. *license* is the license of its content, as RO-Crate requires:
@@ -81,18 +85,31 @@ def create_ro_crate(dest_path, workflow_schema_filename=None, input_paths=(), ou
     *run_name*, *start_time* and *end_time* (datetimes or ISO text) describe the run;
     *software* is what implements the workflow, as a mapping of its 'name' and optionally
     its 'url' and 'version'.
+
+    *part_of* is what the crate is part of, e.g. its record elsewhere: a URL, a mapping of
+    its 'url' and optionally 'name' and 'description', or a list of those (the root's isPartOf).
+
+    With *investigation*, the crate is also an ISA investigation (ISA RO-Crate profile), with
+    its studies and assays, which can be linked to their records elsewhere (e.g. in SEEK);
+    see :func:`~fair_metadata_integration.isa.add_investigation`. Its name and description
+    are the crate's, unless *name* or *description* is given.
+
+    Files in *dest_path* that the crate does not describe are listed in a warning.
     """
     crate = build_ro_crate(dest_path, workflow_schema_filename, input_paths, output_paths, metadata_paths,
                            parameters, copy_inputs, copy_outputs, gen_preview, name, description,
-                           metadata_conforms_to, ome_version, run_name, start_time, end_time, software, license)
+                           metadata_conforms_to, ome_version, run_name, start_time, end_time, software, license,
+                           part_of, investigation)
     use_single_values(crate)
     crate.write(dest_path)
+    if not is_ome_zarr(dest_path):
+        warn_undescribed(crate, dest_path)
     return crate
 
 
 def create_zarr_ro_crate(store_path, metadata_paths=(), metadata_conforms_to=None, description=None,
                          ome_version=None, gen_preview=True, source_paths=(), acquisition_metadata=(),
-                         derivation=None, measurements=None, license=None):
+                         derivation=None, measurements=None, license=None, part_of=None, investigation=None):
     """Write an RO-Crate into the existing OME-Zarr store *store_path*, describing it; return the crate.
 
     Only ro-crate-metadata.json (with *gen_preview* the preview, and the 'list_file' of a group
@@ -111,18 +128,26 @@ def create_zarr_ro_crate(store_path, metadata_paths=(), metadata_conforms_to=Non
     made from them, as a mapping of its 'name', and optionally its 'software' (a mapping of
     'name', 'url' and 'version'), 'start_time' and 'end_time'; *measurements* map the names
     of values measured on it to a value, or to a mapping of its 'value', 'description' and 'unit'.
+
+    *part_of* and *investigation* are as for :func:`create_ro_crate`: with *investigation*,
+    the store's crate is also the package of a single conversion, an ISA investigation in a
+    flat folder. Its root is the store, so an assay need not list data: one that lists none
+    mentions how the store was made (its acquisition and derivation).
     """
     if not os.path.isdir(store_path):
         raise ValueError(f'{store_path} is not an existing OME-Zarr store')
     outside = [str(path) for path in metadata_paths if relative_path_inside(path, store_path) is None]
     if outside:
         raise ValueError(f'Metadata files must be in the store {store_path}: {", ".join(outside)}')
-    if description is None:
+    investigation = investigation or {}
+    if description is None and not investigation.get('description'):
         has_labels = os.path.isdir(os.path.join(store_path, 'labels'))
         description = 'OME-Zarr image with labels' if has_labels else 'OME-Zarr image'
     crate = build_ro_crate(store_path, metadata_paths=metadata_paths, gen_preview=gen_preview,
-                           name=store_name(store_path), description=description,
-                           metadata_conforms_to=metadata_conforms_to, ome_version=ome_version, license=license)
+                           name=None if investigation.get('name') else store_name(store_path),
+                           description=description, metadata_conforms_to=metadata_conforms_to,
+                           ome_version=ome_version, license=license, part_of=part_of,
+                           investigation=investigation or None)
     for path in metadata_paths:
         crate.get(relative_path_inside(path, store_path))['about'] = crate.root_dataset
     root = crate.root_dataset
@@ -138,6 +163,13 @@ def create_zarr_ro_crate(store_path, metadata_paths=(), metadata_conforms_to=Non
             root['datePublished'] = action['endTime']
     if measurements:
         add_measurements(crate, measurements, root)
+    if investigation:
+        # the store is the root, so an assay given no data holds it as a whole: it mentions how the store was made
+        actions = [crate.get(action_id) for action_id in ('#acquisition', '#derivation') if crate.get(action_id)]
+        for assay in crate.get_entities():
+            if assay.get('additionalType') == 'Assay' and not assay.get('hasPart'):
+                for action in actions:
+                    assay.append_to('mentions', action)
     use_single_values(crate)
     crate.write(store_path)
     return crate
@@ -146,10 +178,15 @@ def create_zarr_ro_crate(store_path, metadata_paths=(), metadata_conforms_to=Non
 def build_ro_crate(dest_path, workflow_schema_filename=None, input_paths=(), output_paths=(), metadata_paths=(),
                    parameters=None, copy_inputs=False, copy_outputs=False, gen_preview=True,
                    name=None, description=None, metadata_conforms_to=None, ome_version=None,
-                   run_name=None, start_time=None, end_time=None, software=None, license=None):
+                   run_name=None, start_time=None, end_time=None, software=None, license=None,
+                   part_of=None, investigation=None):
     """The crate :func:`create_ro_crate` writes, not written yet."""
     if parameters is not None and workflow_schema_filename is None:
         raise ValueError('Parameter values need a workflow to be the values of')
+    if investigation is not None:
+        check_investigation(investigation)
+        name = name if name is not None else investigation.get('name')
+        description = description if description is not None else investigation.get('description')
     if isinstance(input_paths, (str, os.PathLike, Mapping)):
         input_paths = [input_paths]
     crate = ROCrate()
@@ -175,10 +212,18 @@ def build_ro_crate(dest_path, workflow_schema_filename=None, input_paths=(), out
         if schema is not None:
             entity['conformsTo'] = schema
 
+    run = None
     if workflow_schema_filename is not None:
-        add_workflow_run(crate, workflow_schema_filename, input_entities, output_entities, parameters, dest_path,
-                         run_name, start_time, end_time, software)
+        run = add_workflow_run(crate, workflow_schema_filename, input_entities, output_entities, parameters,
+                               dest_path, run_name, start_time, end_time, software)
         add_readme(crate, dest_path)
+    if investigation is not None:
+        add_investigation(crate, investigation, dest_path,
+                          partial(add_data_group, crate, add_entity=partial(add_data_entity, crate,
+                                                                            crate_path=dest_path),
+                                  crate_path=dest_path), run)
+    if part_of:
+        add_part_of(crate, part_of)
 
     if gen_preview:
         crate.add(CratePreview(crate, properties={'name': 'Preview of the crate',
@@ -253,6 +298,7 @@ def add_workflow_run(crate, workflow_schema_filename, input_entities, output_ent
         crate.root_dataset.append_to('conformsTo', crate.add(ContextEntity(crate, profile, {
             '@type': ['CreativeWork', 'Profile'], 'name': name, 'version': RUN_CRATE_VERSION})))
     crate.root_dataset.append_to('mentions', run)
+    return run
 
 
 def describe_workflow(crate, workflow, workflow_schema_filename, software=None):
@@ -381,8 +427,18 @@ def add_data_entity(crate, path, crate_path, copy=False):
     if rel_path is None:
         entity = add_local_entity(crate, path, crate_path, properties)
     else:
+        existing = crate.get(rel_path + ('/' if os.path.isdir(path) else ''))
         add = crate.add_dataset if os.path.isdir(path) else crate.add_file
-        entity = add(source=path, dest_path=rel_path, properties=properties)
+        entity = existing if existing is not None else add(source=path, dest_path=rel_path, properties=properties)
+        if os.path.isdir(path) and is_nested_crate(path) and Path(path).resolve() != Path(crate_path).resolve():
+            add_nested_crate_conformance(crate, entity)
+        # data in a nested crate (e.g. a run's labels in an OME-Zarr store): the nested crate as a whole is
+        # part of this crate too, and holds it
+        nested = nested_crate_folder(Path(path).parent, crate_path)
+        if nested is not None:
+            nested_entity = add_data_entity(crate, nested, crate_path)
+            if entity not in as_list(nested_entity.get('hasPart')):
+                nested_entity.append_to('hasPart', entity)
     add_ngff_conformance(crate, entity, path)
     # what RO-Crate recommends for every data entity, from the path; a caller can give better
     entity['name'] = os.path.basename(str(path).rstrip('\\/'))
@@ -563,6 +619,39 @@ def common_folder(paths):
         return Path(os.path.commonpath([Path(path).resolve().parent for path in paths]))
     except ValueError:
         return None
+
+
+def add_nested_crate_conformance(crate, entity):
+    """Mark a folder of the crate as an RO-Crate of its own, as RO-Crate 1.3 marks a referenced crate."""
+    profile = crate.get(RO_CRATE_PROFILE) or crate.add(ContextEntity(crate, RO_CRATE_PROFILE, {
+        '@type': ['CreativeWork', 'Profile'], 'name': 'RO-Crate'}))
+    if profile not in as_list(entity.get('conformsTo')):
+        entity.append_to('conformsTo', profile)
+
+
+def warn_undescribed(crate, crate_path, limit=10):
+    """Warn about the files in *crate_path* the crate does not describe: not a data entity, nor in a folder that
+    is one (the crate's own metadata and preview files aside)."""
+    root = Path(crate_path).resolve()
+    described = {(root / unquote(entity.id)).resolve() for entity in crate.data_entities
+                 if not is_web_url(entity.id) and not entity.id.startswith('#')}
+    own = {root / 'ro-crate-metadata.json', root / 'ro-crate-preview.html', root / 'ro-crate-preview_files'}
+    undescribed = []
+    for folder, folders, files in os.walk(root):
+        folder = Path(folder)
+        # a described folder (e.g. an OME-Zarr store or a nested crate) covers everything in it
+        folders[:] = [name for name in folders if (folder / name) not in described | own]
+        undescribed += [(folder / name).relative_to(root).as_posix() for name in files
+                        if (folder / name) not in described | own]
+    if undescribed:
+        listed = ', '.join(sorted(undescribed)[:limit]) + (f' and {len(undescribed) - limit} more'
+                                                           if len(undescribed) > limit else '')
+        warnings.warn(f'Files in {crate_path} the crate does not describe: {listed}')
+    return undescribed
+
+
+def as_list(value):
+    return value if isinstance(value, list) else [] if value is None else [value]
 
 
 def add_ngff_conformance(crate, entity, path):
