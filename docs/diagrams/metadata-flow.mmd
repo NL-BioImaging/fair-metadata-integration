@@ -1,23 +1,53 @@
 flowchart LR
-    P["<b>① Planning in FAME</b><br/>investigation · study · assay<br/>samples · licence<br/><b>MANUAL — the only entry point</b>"]
-    C["<b>② Conversion</b><br/>OME-Zarr RO-Crate<br/><i>acquisition from the image files</i>"]
-    R["<b>②c Processing</b><br/>run crates<br/><i>workflow · parameters</i>"]
-    K["<b>③ Packaging</b><br/>package RO-Crate (ISA profile)<br/><i>data not yet submitted</i>"]
-    B[("<b>④ BioImage Archive</b><br/>S-BIAD… · full REMBI")]
-    F["<b>⑤ FAME data files</b><br/>link to the<br/>BioImage Archive URL"]
+    subgraph ISA["① ISA metadata · FAME · manual"]
+        direction TB
+        I1["<b>Investigation</b><br/><i>title · people · funding · licence</i>"]
+        I2["<b>Study</b><br/><i>description · samples · preparation</i>"]
+        I3["<b>Assay</b><br/><i>imaging method</i>"]
+        I1 --> I2 --> I3
+    end
 
-    P -- "record URL or fame.json<br/>→ isPartOf" --> C
-    C --> R
-    P -- "metadata copied in<br/>+ sameAs" --> K
-    C == "nested" ==> K
-    R == "nested" ==> K
-    K == "REMBI generated" ==> B
-    B -- "accession" --> F
-    C -. "②b interim ingest<br/>(until native ISA RO-Crate in SEEK)" .-> P
+    subgraph ACQ["② Acquisition / imaging metadata"]
+        direction TB
+        A1["<b>Source image files</b><br/><i>microscope formats</i>"]
+        A2["<b>OME-Zarr RO-Crate</b><br/><i>instrument · channels · pixel sizes<br/>· conversion</i>"]
+        A1 -- "converted" --> A2
+    end
 
-    classDef seek fill:#e8f1fb,stroke:#2a6f97,color:#1b3a4f
-    classDef crate fill:#eef7ee,stroke:#3c8c4a,color:#1f4a27
+    subgraph WF["②c Workflow metadata · optional"]
+        direction TB
+        W1["<b>Run RO-Crate</b><br/><i>tool · version · parameters<br/>· inputs and outputs</i>"]
+    end
+
+    subgraph PKG["③ Packaged RO-Crate"]
+        direction TB
+        P1["<b>ISA</b><br/><i>investigation · studies · assays</i>"]
+        P2["<b>Imaging</b><br/><i>OME-Zarr crates</i>"]
+        P3["<b>Workflow</b><br/><i>run crates</i>"]
+        P1 ~~~ P2 ~~~ P3
+    end
+
+    BIA[("<b>④ BioImage Archive</b><br/><i>REMBI study</i>")]
+
+    ISA -- "link to its record" --> ACQ
+    ACQ -- "processed" --> WF
+    ISA -- "copied in" --> PKG
+    ACQ -- "included" --> PKG
+    WF -- "included" --> PKG
+    PKG -- "REMBI submission" --> BIA
+    ISA -. "⑤ archive link,<br/>added to FAME" .- BIA
+    ISA -. "②b interim ingest<br/>from the crates" .- ACQ
+
+    classDef isa fill:#e8f1fb,stroke:#2a6f97,color:#1b3a4f
+    classDef acq fill:#f3f0fa,stroke:#7a5fb0,color:#35255a
+    classDef wf fill:#fff8e6,stroke:#b08a1e,color:#4d3c08
+    classDef pkg fill:#eef7ee,stroke:#3c8c4a,color:#1f4a27
     classDef bia fill:#fdf1e6,stroke:#c46a1b,color:#5a3208
-    class P,F seek
-    class C,R,K crate
-    class B bia
+    class I1,I2,I3,P1 isa
+    class A1,A2,P2 acq
+    class W1,P3 wf
+    class BIA bia
+    style ISA fill:#f7fafd,stroke:#2a6f97
+    style ACQ fill:#faf8fd,stroke:#7a5fb0
+    style WF fill:#fffcf3,stroke:#b08a1e,stroke-dasharray: 5 4
+    style PKG fill:#f6fbf6,stroke:#3c8c4a
