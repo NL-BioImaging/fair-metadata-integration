@@ -325,16 +325,18 @@ Towards the goal in part 1: one manual entry point
 (FAME), and a BioImage Archive submission with full REMBI built from the
 package crate.
 
-1. **The SEEK record of the data at conversion**: a function (e.g.
-   `part_of_from_folder(source)`) that looks for a JSON file in the source
-   folder (e.g. `fame.json`) and returns it as `part_of`: either the record as
-   SEEK's JSON:API serves it (its `links.self`, title and type), or
-   `{"url": ...}`. A URL given explicitly wins over the file, with a warning if
-   they differ. Used by `create_zarr_ro_crate` and the converters.
+1. ~~**The SEEK record of the data at conversion**~~ (done):
+   `create_zarr_ro_crate` looks for a `fame.json` or `seek.json` file in the
+   folder of each source, and takes the record it names as `part_of`: the
+   record as SEEK's JSON:API serves it, or `{"url": ...}`. A `part_of` given
+   wins over the file, with a warning when they differ. `record_from_folder()`
+   reads the file on its own.
 2. *Optional*: a command that writes that file from a record's URL (e.g.
    `fmi fame-link <url> <folder>`), checking the record exists.
-3. *Outside this repository*: a field for the record's URL next to the licence
-   in biomero-converter (and the other converters), passed as `part_of`.
+3. *Outside this repository*: ~~a field for the record's URL in
+   biomero-converter~~ (done: in each input's Metadata window, next to its
+   licence, and `--isa_record`), passed as `part_of`; the other converters
+   still to do.
 4. **Package crate copies in SEEK metadata**: `investigation_from_seek` reads
    what the REMBI submission needs (descriptions, people, samples, licence), not
    only the tree, so the submission is built from the package crate alone.

@@ -185,6 +185,19 @@ create_ro_crate("package", investigation=investigation,
   left to add.
 - `part_of` (a URL, a `dict` of its `url` and `name`, or a list) gives any crate
   an `isPartOf`.
+- **The record the data belongs to, next to the source data**: without
+  `part_of`, `create_zarr_ro_crate` looks for a `fame.json` or `seek.json` file
+  in the folder of each source (and in a source that is a folder), and makes the
+  store's crate part of the record it names. The file is the record as SEEK
+  serves it, or only its URL (`{"url": "https://seek.famenl.org/assays/46"}`):
+
+  ```bash
+  curl -H "Accept: application/vnd.api+json" https://seek.famenl.org/assays/46 > fame.json
+  ```
+
+  A `part_of` given wins over the file, with a warning when they differ;
+  `find_record=False` switches the lookup off.
+  `record_from_folder(path)` reads the file on its own.
 
 `create_ro_crate` warns about files in the crate's folder that the crate does
 not describe, e.g. results that were not given as outputs. See
