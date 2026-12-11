@@ -188,7 +188,7 @@ create_ro_crate("package", investigation=investigation,
   parameters, FBbi method), organisms and samples, from SEEK's own fields and
   from extended metadata such as FAME's REMBI types. The package then carries
   it as the ISA RO-Crate profile describes: creators, grants, citations, and an
-  assay `about` a `LabProcess` that executes its protocols on its samples.
+  assay that `mentions` a `LabProcess` executing its protocols on its samples.
   `details=False` reads only the tree.
 - `part_of` (a URL, a `dict` of its `url` and `name`, or a list) gives any crate
   an `isPartOf`.

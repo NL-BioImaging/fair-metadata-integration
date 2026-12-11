@@ -389,7 +389,8 @@ class TestFame:
         # the assay as the ISA RO-Crate profile has it: a process on the samples, executing the protocols
         assert entities['http://purl.obolibrary.org/obo/FBbi_00000380']['termCode'] == 'FBbi:00000380'
         assert assay_entity['measurementTechnique'] == {'@id': 'http://purl.obolibrary.org/obo/FBbi_00000380'}
-        process = entities[ids(assay_entity['about'])[0]]
+        assert 'about' not in assay_entity
+        process = entities[ids(assay_entity['mentions'])[0]]
         assert process['@type'] == 'LabProcess'
         assert ids(process['executesLabProtocol']) == ['#protocol-46', '#imaging-46']
         assert entities['#imaging-46']['labEquipment'] == 'Zeiss Supra 55'
