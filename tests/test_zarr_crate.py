@@ -357,53 +357,31 @@ ASSAY_URL = 'https://seek.famenl.org/assays/46'
 
 
 class TestRecordNextToSources:
-    def convert(self, tmp_path, record_file=None, content=None, source_is_folder=False, **kwargs):
+    """A record file (fame.json or seek.json) next to the sources is packaged in the store's crate as it is; a record
+    given as part_of is the crate's isPartOf."""
+
+    def convert(self, tmp_path, content=None, source_is_folder=False, **kwargs):
         source = tmp_path / 'acquisition' / ('scan' if source_is_folder else 'scan.tiff')
-        if source_is_folder:
-            source.mkdir(parents=True)
-            (source / 'tile.tiff').write_bytes(b'II*\x00')
-        else:
-            source.parent.mkdir()
-            source.write_bytes(b'II*\x00')
-        if record_file:
-            folder = source if source_is_folder else source.parent
-            (folder / record_file).write_text(json.dumps(content), encoding='utf-8')
+        (source if source_is_folder else source.parent).mkdir(parents=True)
+        (source / 'tile.tiff' if source_is_folder else source).write_bytes(b'II*\x00')
+        if content is not None:
+            ((source if source_is_folder else source.parent) / 'fame.json').write_text(json.dumps(content))
         store = make_ome_zarr_v3(tmp_path / 'scan.ome.zarr')
         create_zarr_ro_crate(store, source_paths=[source], gen_preview=False, **kwargs)
-        return read_entities(store)
+        return store, read_entities(store)
 
-    def test_seek_record_as_served(self, tmp_path):
-        entities = self.convert(tmp_path, 'fame.json', SEEK_ASSAY)
+    def test_packaged_as_it_is(self, tmp_path):
+        store, entities = self.convert(tmp_path, SEEK_ASSAY, part_of=ASSAY_URL)
+        assert json.loads((store / 'fame.json').read_text(encoding='utf-8')) == SEEK_ASSAY
+        assert entities['fame.json']['about'] == {'@id': './'}
+        assert {'@id': 'fame.json'} in as_list(entities['./']['hasPart'])
+        # the URL given is the record; the file is linked, not read
         assert entities['./']['isPartOf'] == {'@id': ASSAY_URL}
-        assert entities[ASSAY_URL]['name'] == 'EM tiles'
+        _, entities = self.convert(tmp_path / 'folder', {'any': 'content'}, source_is_folder=True)
+        assert 'fame.json' in entities and 'isPartOf' not in entities['./']
 
-    def test_url_only(self, tmp_path):
-        entities = self.convert(tmp_path, 'seek.json', {'url': ASSAY_URL})
-        assert entities['./']['isPartOf'] == {'@id': ASSAY_URL}
-
-    def test_in_a_source_folder(self, tmp_path):
-        entities = self.convert(tmp_path, 'fame.json', ASSAY_URL, source_is_folder=True)
-        assert entities['./']['isPartOf'] == {'@id': ASSAY_URL}
-
-    def test_none(self, tmp_path):
-        assert 'isPartOf' not in self.convert(tmp_path)['./']
-
-    def test_given_record_wins(self, tmp_path):
-        other = 'https://seek.famenl.org/assays/47'
-        with pytest.warns(UserWarning, match='differs'):
-            entities = self.convert(tmp_path, 'fame.json', SEEK_ASSAY, part_of=other)
-        assert entities['./']['isPartOf'] == {'@id': other}
-
-    def test_given_record_the_same_does_not_warn(self, tmp_path, recwarn):
-        entities = self.convert(tmp_path, 'fame.json', SEEK_ASSAY, part_of=ASSAY_URL)
-        assert entities['./']['isPartOf'] == {'@id': ASSAY_URL}
-        assert not [warning for warning in recwarn if 'differs' in str(warning.message)]
-
-    def test_broken_file_warns(self, tmp_path):
-        with pytest.warns(UserWarning, match='could not be read'):
-            entities = self.convert(tmp_path, 'fame.json', {'data': {'id': '46'}})
-        assert 'isPartOf' not in entities['./']
-
-    def test_lookup_can_be_switched_off(self, tmp_path):
-        entities = self.convert(tmp_path, 'fame.json', SEEK_ASSAY, find_record=False)
-        assert 'isPartOf' not in entities['./']
+    def test_none_or_switched_off(self, tmp_path):
+        _, entities = self.convert(tmp_path / 'none')
+        assert 'fame.json' not in entities
+        store, entities = self.convert(tmp_path / 'off', SEEK_ASSAY, find_record=False)
+        assert 'fame.json' not in entities and not (store / 'fame.json').exists()

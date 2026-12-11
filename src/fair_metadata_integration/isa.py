@@ -1,6 +1,7 @@
 """A crate as an ISA investigation (ISA RO-Crate profile), the records it is part of, and its nested crates."""
 import json
 import os
+import re
 from collections.abc import Mapping
 from pathlib import Path
 from urllib.parse import quote, urlsplit
@@ -41,7 +42,7 @@ def add_investigation(crate, investigation, crate_path, add_data, run=None):
     assays; return the root.
 
     The investigation has an 'identifier', and optionally a 'name', 'description', 'url' (its record elsewhere,
-    e.g. in SEEK), 'studies' and 'assays'. A study has an 'identifier', and optionally a 'name', 'description',
+    e.g. in SEEK), 'studies' and 'assays', and the metadata :func:`add_details` describes. A study has an 'identifier', and optionally a 'name', 'description',
     'url', 'path' (its folder in the crate) and 'assays'; an assay the same, with 'data' in place of 'assays': the
     paths, groups or URLs of its data, added with *add_data* unless the crate already describes them. Without a
     'path', a study or assay is a Dataset with a local id, so the crate's folder can stay flat.
@@ -56,6 +57,15 @@ def add_investigation(crate, investigation, crate_path, add_data, run=None):
     root['identifier'] = str(investigation['identifier'])
     if investigation.get('url'):
         root['sameAs'] = add_record(crate, investigation['url'])
+    details = {key: value for key, value in investigation.items() if key != 'license'}
+    if not details.get('creators'):
+        # who made its studies
+        details['creators'] = [person for study in investigation.get('studies') or ()
+                               for person in study.get('creators') or ()]
+    add_details(crate, root, details, 'investigation')
+    if root.get('creator'):
+        # RO-Crate's word for who made the crate's content
+        root['author'] = root['creator']
     root.append_to('conformsTo', crate.add(ContextEntity(crate, ISA_PROFILE, {
         '@type': ['CreativeWork', 'Profile'], 'name': 'ISA RO-Crate profile', 'version': ISA_PROFILE_VERSION})))
     for study in investigation.get('studies') or ():
@@ -104,6 +114,165 @@ def add_isa_dataset(crate, item, kind, crate_path):
         entity = crate.add(ContextEntity(crate, f'#{kind.lower()}-{local_name(identifier)}', properties))
     if item.get('url'):
         entity['sameAs'] = add_record(crate, item['url'])
+    add_details(crate, entity, item, local_name(identifier))
+    return entity
+
+
+def add_details(crate, entity, item, name):
+    """Give the investigation, study or assay *entity* the metadata in its mapping *item* (e.g. from SEEK, see
+    :func:`~fair_metadata_integration.seek.record_details`), where given, as the ISA RO-Crate profile describes it;
+    *name* makes its local ids unique.
+
+    - 'creators': people, as mappings of their 'name', and optionally 'given_name', 'family_name', 'orcid' and
+      'affiliation': its creators.
+    - 'license': its license, a URL or a mapping of its 'url' and optionally 'name'.
+    - 'keywords': a list of words.
+    - 'funding': mappings of an 'agency' and optionally a 'grant' (its id): Grants.
+    - 'publications': mappings of a 'title', and optionally 'authors', 'doi', 'pubmed' and 'year':
+      ScholarlyArticles; cited when they have a DOI or PubMed id, else mentioned.
+    - 'technology': a mapping of a 'name' and optionally 'url' (e.g. SEEK's technology type): its
+      measurementMethod.
+    - 'imaging': a mapping of the 'method' and 'method_id' (e.g. FBbi_00000380), its measurementTechnique, and of
+      the 'instrument' and 'parameters'.
+    - 'protocol' (how the samples were prepared, as text), 'imaging', 'samples' (mappings of a 'url', 'name' and
+      'properties') and 'organisms' (mappings of a 'name' and optionally 'url'): what it is about, a LabProcess
+      that executes the preparation and imaging LabProtocols on the samples, the organisms being a characteristic
+      of each (or, without samples, of a source).
+    """
+    from .metadata_integration import add_license_entity
+    for person in item.get('creators') or ():
+        entity.append_to('creator', add_person(crate, person))
+    if item.get('license'):
+        entity['license'] = add_license_entity(crate, item['license'])
+    if item.get('keywords'):
+        entity['keywords'] = ', '.join(str(keyword) for keyword in item['keywords'])
+    for grant in item.get('funding') or ():
+        entity.append_to('funding', add_grant(crate, grant))
+    for publication in item.get('publications') or ():
+        article = add_publication(crate, publication)
+        # RO-Crate cites by absolute URI only
+        entity.append_to('citation' if not article.id.startswith('#') else 'mentions', article)
+    technology = item.get('technology') or {}
+    if technology.get('name'):
+        entity['measurementMethod'] = add_term(crate, technology['name'], technology.get('url'))
+    imaging = item.get('imaging') or {}
+    if imaging.get('method'):
+        entity['measurementTechnique'] = add_term(crate, imaging['method'], imaging.get('method_id'))
+    protocols = []
+    if item.get('protocol'):
+        protocols.append(crate.add(ContextEntity(crate, f'#protocol-{name}', {
+            '@type': 'LabProtocol', 'name': 'Sample preparation', 'description': str(item['protocol'])})))
+    if imaging.get('instrument') or imaging.get('parameters'):
+        properties = {'@type': 'LabProtocol', 'name': 'Imaging'}
+        if imaging.get('instrument'):
+            properties['labEquipment'] = str(imaging['instrument'])
+        if imaging.get('parameters'):
+            properties['description'] = str(imaging['parameters'])
+        protocols.append(crate.add(ContextEntity(crate, f'#imaging-{name}', properties)))
+    organisms = list(item.get('organisms') or ())
+    samples = [add_sample(crate, sample, organisms) for sample in item.get('samples') or ()]
+    if not samples:
+        samples = [add_sample(crate, {'name': organism['name']}, [organism], source=True) for organism in organisms]
+    if protocols or samples:
+        process = crate.add(ContextEntity(crate, f'#process-{name}', {
+            '@type': 'LabProcess', 'name': str(item.get('name') or name)}))
+        for sample in samples:
+            process.append_to('object', sample)
+        for protocol in protocols:
+            process.append_to('executesLabProtocol', protocol)
+        entity.append_to('about', process)
+
+
+def add_person(crate, person):
+    """A Person, by their ORCID where given."""
+    identifier = person.get('orcid') or f'#person-{quote(str(person["name"]), safe="")}'
+    existing = crate.get(identifier)
+    if existing is not None:
+        return existing
+    properties = {'@type': 'Person', 'name': str(person['name'])}
+    if person.get('orcid'):
+        properties['identifier'] = str(person['orcid'])
+    for key, term in (('given_name', 'givenName'), ('family_name', 'familyName')):
+        if person.get(key):
+            properties[term] = str(person[key])
+    if person.get('affiliation'):
+        properties['affiliation'] = add_organization(crate, person['affiliation'])
+    return crate.add(ContextEntity(crate, identifier, properties))
+
+
+def add_organization(crate, name):
+    identifier = f'#organization-{quote(str(name), safe="")}'
+    return crate.get(identifier) or crate.add(ContextEntity(crate, identifier, {
+        '@type': 'Organization', 'name': str(name)}))
+
+
+def add_grant(crate, grant):
+    """A Grant, and the Organization funding it."""
+    identifier = f'#grant-{quote(str(grant.get("grant") or grant["agency"]), safe="")}'
+    existing = crate.get(identifier)
+    if existing is not None:
+        return existing
+    properties = {'@type': 'Grant', 'name': str(grant.get('grant') or grant['agency'])}
+    if grant.get('grant'):
+        properties['identifier'] = str(grant['grant'])
+    entity = crate.add(ContextEntity(crate, identifier, properties))
+    if grant.get('agency'):
+        entity['funder'] = add_organization(crate, grant['agency'])
+    return entity
+
+
+def add_publication(crate, publication):
+    """A ScholarlyArticle, by its DOI or PubMed id where given."""
+    doi, pubmed = str(publication.get('doi') or ''), str(publication.get('pubmed') or '')
+    identifier = (doi if doi.startswith('http') else f'https://doi.org/{doi}') if doi else \
+        f'https://pubmed.ncbi.nlm.nih.gov/{pubmed}/' if pubmed else \
+        f'#publication-{quote(str(publication["title"]), safe="")}'
+    existing = crate.get(identifier)
+    if existing is not None:
+        return existing
+    properties = {'@type': 'ScholarlyArticle', 'name': str(publication['title']),
+                  'headline': str(publication['title']), 'identifier': identifier}
+    if publication.get('authors'):
+        properties['creditText'] = str(publication['authors'])
+    if publication.get('year'):
+        properties['datePublished'] = str(publication['year'])
+    return crate.add(ContextEntity(crate, identifier, properties))
+
+
+def add_term(crate, name, term_id=None):
+    """A DefinedTerm, e.g. an imaging method; by its OBO URL when *term_id* (e.g. FBbi_00000380) is given."""
+    term_id = str(term_id or '')
+    identifier = term_id if term_id.startswith('http') else \
+        f'http://purl.obolibrary.org/obo/{term_id.replace(":", "_")}' if term_id else \
+        f'#term-{quote(str(name), safe="")}'
+    properties = {'@type': 'DefinedTerm', 'name': str(name)}
+    if term_id and not term_id.startswith('http'):
+        properties['termCode'] = term_id.replace('_', ':', 1)
+    elif term_id:
+        # the term's code, from its URL (e.g. ...JERMOntology#Microscopy)
+        properties['termCode'] = re.split('[#/]', term_id.rstrip('/'))[-1]
+    return crate.get(identifier) or crate.add(ContextEntity(crate, identifier, properties))
+
+
+def add_sample(crate, sample, organisms=(), source=False):
+    """A Sample (Bioschemas), by its record's URL, with its properties and *organisms* (mappings of a 'name' and
+    optionally 'url') as PropertyValues; with *source*, a source (e.g. the organism sampled)."""
+    identifier = sample.get('url') or f'#{"source" if source else "sample"}-{quote(str(sample["name"]), safe="")}'
+    existing = crate.get(identifier)
+    if existing is not None:
+        return existing
+    properties = {'@type': 'Sample', 'name': str(sample['name'])}
+    if source:
+        properties['additionalType'] = 'Source'
+    entity = crate.add(ContextEntity(crate, identifier, properties))
+    values = [(str(key), {'value': str(value)}) for key, value in (sample.get('properties') or {}).items()]
+    values += [('Organism', {'value': str(organism['name']), **({'valueReference': str(organism['url'])}
+                                                               if organism.get('url') else {})})
+               for organism in organisms]
+    for index, (key, value) in enumerate(values):
+        entity.append_to('additionalProperty', crate.add(ContextEntity(
+            crate, f'{identifier}#property-{index + 1}' if not identifier.startswith('#')
+            else f'{identifier}-property-{index + 1}', {'@type': 'PropertyValue', 'name': key, **value})))
     return entity
 
 

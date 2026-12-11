@@ -182,25 +182,31 @@ create_ro_crate("package", investigation=investigation,
   studies and their assays from SEEK's JSON:API (public records need no token)
   and returns the `investigation` above, with each record's URL as its
   `identifier` and `url`, and its title as `name`; only each assay's `data` is
-  left to add.
+  left to add. It also reads the metadata entered in SEEK, where it is there:
+  people, licence (or the project's default), keywords, funding and
+  publications, and an assay's technology type, protocol, imaging (instrument,
+  parameters, FBbi method), organisms and samples, from SEEK's own fields and
+  from extended metadata such as FAME's REMBI types. The package then carries
+  it as the ISA RO-Crate profile describes: creators, grants, citations, and an
+  assay `about` a `LabProcess` that executes its protocols on its samples.
+  `details=False` reads only the tree.
 - `part_of` (a URL, a `dict` of its `url` and `name`, or a list) gives any crate
   an `isPartOf`.
-- **The record the data belongs to, next to the source data**: without
-  `part_of`, both `create_ro_crate` and `create_zarr_ro_crate` look for a
-  `fame.json` or `seek.json` file in the folder of each input (a run's inputs, a
-  store's sources; also in an input that is a folder, and in the folders of a
-  group's paths), and make the crate part of the record it names. A package
-  (with `investigation`) is not looked up for: its records are the
-  investigation's. The file is the record as SEEK
-  serves it, or only its URL (`{"url": "https://seek.famenl.org/assays/46"}`):
+- **The ISA record the data belongs to**: a record given as `part_of` (its URL)
+  is stated in the crate as the root's `isPartOf`. A record file next to the
+  data, a `fame.json` or `seek.json` in the folder of an input (a run's inputs,
+  a store's sources; also in an input that is a folder, and in the folders of a
+  group's paths), is packaged in the crate as it is, about the crate's root; it
+  is not read, so any content will do, e.g. the record as FAME serves it:
 
   ```bash
   curl -H "Accept: application/vnd.api+json" https://seek.famenl.org/assays/46 > fame.json
   ```
 
-  A `part_of` given wins over the file, with a warning when they differ;
-  `find_record=False` switches the lookup off.
-  `record_from_folder(path)` reads the file on its own.
+  Both can be given. `find_record=False` leaves the file out; a package (with
+  `investigation`) gets none, as its records are the investigation's.
+  `find_record_file(path)` finds the file, and `record_from_folder(path)` reads
+  a record's URL and name from it, for tools that want them.
 
 `create_ro_crate` warns about files in the crate's folder that the crate does
 not describe, e.g. results that were not given as outputs. See
@@ -265,6 +271,29 @@ create-ro-crate crate config.yaml \
 `--software NAME [URL [VERSION]]` and `--gen-preview` / `--no-gen-preview` match
 the arguments above.
 Run `create-ro-crate --help` for details.
+
+The `fmi` command works with the SEEK records (e.g. in FAME) data belongs to;
+writes take a SEEK API token, by default from the `SEEK_TOKEN` environment
+variable:
+
+```bash
+fmi record https://seek.famenl.org/assays/46 acquisition/   # write acquisition/fame.json
+fmi suggest https://seek.famenl.org "pancreas"              # records to confirm, for data without one
+fmi ingest scan.ome.zarr --dry-run                          # interim: fill in the assay's empty acquisition fields
+fmi link-submission S-BIAD217 https://seek.famenl.org/assays/46   # after submission: link the assays to it
+```
+
+- `record`: the record as SEEK serves it, which also checks it exists
+  (`write_record_file()`).
+- `suggest`: what SEEK's search finds, for a person to confirm
+  (`suggest_records()`).
+- `ingest`: until SEEK reads ISA RO-Crates itself, fills in the acquisition
+  fields of the assay the store's crate is part of (instrument, pixels, z,
+  channels, time points; FAME's assay metadata by default), only where they
+  are empty: what was entered in SEEK is never overwritten (`ingest_crate()`).
+- `link-submission`: a SEEK data file linking to the BioImage Archive study,
+  as FAME links published data, attached to the assays; run again, it reuses
+  it (`link_submission()`).
 
 Only the workflow specification, the parameters file and metadata files are
 copied into the crate. Data inside `dest_path`, such as the outputs the workflow

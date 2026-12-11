@@ -895,55 +895,41 @@ if __name__ == "__main__":
 ASSAY = 'https://seek.famenl.org/assays/46'
 
 
-def root_part_of(crate_path):
-    graph = {entity['@id']: entity for entity in
-             json.loads((Path(crate_path) / 'ro-crate-metadata.json').read_text(encoding='utf-8'))['@graph']}
-    return graph['./'].get('isPartOf')
+def crate_graph(crate_path):
+    return {entity['@id']: entity for entity in
+            json.loads((Path(crate_path) / 'ro-crate-metadata.json').read_text(encoding='utf-8'))['@graph']}
 
 
 class TestRecordNextToInputs:
-    """A run's crate, like a store's, is part of the record named by a fame.json or seek.json next to its inputs."""
+    """A run's crate, like a store's, packages the record files (fame.json or seek.json) next to its inputs."""
 
     def run(self, tmp_path, inputs=None, **kwargs):
         input_zarr, output_zarr = make_ome_zarr_dirs(tmp_path)
         dest = tmp_path / 'crate'
         create_ro_crate(str(dest), str(make_bilayers_config(tmp_path)), inputs or [str(input_zarr)],
                         [str(output_zarr)], **kwargs)
-        return dest
+        return dest, crate_graph(dest)
 
-    def test_run_crate(self, tmp_path):
-        (tmp_path / 'fame.json').write_text(json.dumps({'url': ASSAY}))
-        assert root_part_of(self.run(tmp_path)) == {'@id': ASSAY}
-
-    def test_inputs_in_a_group(self, tmp_path):
-        tiles = tmp_path / 'tiles'
-        tiles.mkdir()
-        (tiles / 'seek.json').write_text(json.dumps(ASSAY))
+    def test_record_files_of_inputs(self, tmp_path):
+        # inputs in two folders, one given as a group of tiles: each folder's file, kept apart by name
         paths = []
-        for index in range(3):
-            paths.append(tiles / f'tile{index}.tiff')
-            paths[-1].write_bytes(b'II*\x00')
-        dest = self.run(tmp_path, inputs=[{'name': 'Tiles', 'paths': paths}])
-        assert root_part_of(dest) == {'@id': ASSAY}
+        for folder in ('a', 'b'):
+            (tmp_path / folder).mkdir()
+            (tmp_path / folder / 'fame.json').write_text(json.dumps(folder))
+            for index in range(2):
+                paths.append(tmp_path / folder / f'tile{index}.tiff')
+                paths[-1].write_bytes(b'II*\x00')
+        dest, graph = self.run(tmp_path, inputs=[paths[0], {'name': 'Tiles', 'paths': paths[2:]}])
+        assert json.loads((dest / 'fame.json').read_text()) == 'a'
+        assert json.loads((dest / 'fame-2.json').read_text()) == 'b'
+        assert graph['fame-2.json']['about'] == {'@id': './'} and 'isPartOf' not in graph['./']
 
-    def test_given_record_wins(self, tmp_path):
+    def test_switched_off_and_package(self, tmp_path):
         (tmp_path / 'fame.json').write_text(json.dumps({'url': ASSAY}))
-        other = 'https://seek.famenl.org/assays/47'
-        with pytest.warns(UserWarning, match='differs'):
-            assert root_part_of(self.run(tmp_path, part_of=other)) == {'@id': other}
-
-    def test_lookup_can_be_switched_off(self, tmp_path):
-        (tmp_path / 'fame.json').write_text(json.dumps({'url': ASSAY}))
-        assert root_part_of(self.run(tmp_path, find_record=False)) is None
-
-    def test_no_record(self, tmp_path):
-        assert root_part_of(self.run(tmp_path)) is None
-
-    def test_package_is_not_looked_up_for(self, tmp_path):
+        assert 'fame.json' not in self.run(tmp_path, find_record=False)[1]
         # a package's records are its investigation's
-        (tmp_path / 'fame.json').write_text(json.dumps({'url': ASSAY}))
         table = tmp_path / 'table.csv'
         table.write_text('a\n1\n')
         create_ro_crate(str(tmp_path), input_paths=[str(table)], investigation={
             'identifier': 'study', 'name': 'Study', 'description': 'A study'})
-        assert root_part_of(tmp_path) is None
+        assert 'fame.json' not in crate_graph(tmp_path)

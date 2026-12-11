@@ -28,6 +28,7 @@ dependencies = [
 
 [project.scripts]
 create-ro-crate = "fair_metadata_integration.cli:main"
+fmi = "fair_metadata_integration.cli:fmi_main"
 
 [project.optional-dependencies]
 test = ["pytest>=7.0"]

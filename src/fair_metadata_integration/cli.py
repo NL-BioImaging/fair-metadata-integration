@@ -1,4 +1,5 @@
-"""Command line interface: write a Workflow Run Crate for a run of a bilayers workflow."""
+"""Command line interfaces: create-ro-crate writes a Workflow Run Crate for a run of a bilayers workflow; fmi works
+with the SEEK records data belongs to."""
 import argparse
 
 from .metadata_integration import create_ro_crate
@@ -44,3 +45,62 @@ def main(args=None):
 
 if __name__ == '__main__':
     main()
+
+
+def parse_fmi_args(args=None):
+    """The arguments of the fmi command: working with the SEEK records (e.g. in FAME) data belongs to."""
+    import os
+    token = dict(default=os.environ.get('SEEK_TOKEN'),
+                 help='SEEK API token (default: the SEEK_TOKEN environment variable)')
+    parser = argparse.ArgumentParser(prog='fmi', description='Work with the SEEK (e.g. FAME) records data belongs to.')
+    commands = parser.add_subparsers(dest='command', required=True)
+    record = commands.add_parser('record', help='write the record file (e.g. fame.json) next to the source data, '
+                                                'for the crates to package')
+    record.add_argument('url', help="the record's URL, e.g. https://seek.famenl.org/assays/46")
+    record.add_argument('folder', help='the folder of the source data')
+    record.add_argument('--name', default='fame.json', help='the file name (default: fame.json)')
+    record.add_argument('--token', **token)
+    suggest = commands.add_parser('suggest', help="records SEEK's search finds, e.g. for a folder's name, "
+                                                  'to confirm by hand')
+    suggest.add_argument('seek', help="the SEEK instance's URL, e.g. https://seek.famenl.org")
+    suggest.add_argument('query', help='what to search for')
+    suggest.add_argument('--type', dest='types', nargs='+', default=['assays'], metavar='TYPE',
+                         help='kinds of record (default: assays), e.g. studies samples')
+    suggest.add_argument('--token', **token)
+    ingest = commands.add_parser('ingest', help="fill in a SEEK assay's empty acquisition fields from a store's "
+                                                'crate (interim, until SEEK reads ISA RO-Crates)')
+    ingest.add_argument('store', help='the OME-Zarr store, with its crate')
+    ingest.add_argument('--record', help='the assay (default: the record the crate is part of)')
+    ingest.add_argument('--dry-run', action='store_true', help='show what would be filled in, write nothing')
+    ingest.add_argument('--token', **token)
+    link = commands.add_parser('link-submission', help='link SEEK assays to the BioImage Archive study holding '
+                                                       'their data')
+    link.add_argument('accession', help='the BioImage Archive accession, e.g. S-BIAD217')
+    link.add_argument('assays', nargs='+', metavar='ASSAY', help="the assays' URLs")
+    link.add_argument('--title', help='title of the data file made in SEEK')
+    link.add_argument('--description', help='its description')
+    link.add_argument('--license', help='its license, as an SPDX id (e.g. CC-BY-4.0)')
+    link.add_argument('--token', **token)
+    return parser.parse_args(args)
+
+
+def fmi_main(args=None):
+    from . import seek
+    args = parse_fmi_args(args)
+    if args.command == 'record':
+        print(f'Written {seek.write_record_file(args.url, args.folder, args.name, args.token)}')
+    elif args.command == 'suggest':
+        found = seek.suggest_records(args.seek, args.query, args.types, args.token)
+        for record in found:
+            print(f'{record["url"]}\t{record["type"]}\t{record["name"]}')
+        if not found:
+            print('No records found')
+    elif args.command == 'ingest':
+        filled = seek.ingest_crate(args.store, args.token, args.record, dry_run=args.dry_run)
+        for name, value in filled.items():
+            print(f'{name}: {value}')
+        if not filled:
+            print('Nothing to fill in')
+    else:
+        print(seek.link_submission(args.assays, args.accession, args.token, args.title, args.description,
+                                   args.license))
