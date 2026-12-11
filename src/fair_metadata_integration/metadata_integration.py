@@ -17,7 +17,7 @@ from .isa import (RO_CRATE_PROFILE, add_investigation, add_part_of, check_invest
 from .licenses import COMMON_LICENSES, DEFAULT_LICENSE
 from .preview import CratePreview, zarr_attributes
 from .provenance import add_acquisition, add_action_times, add_derivation, add_measurements, add_software
-from .seek import record_from_folder
+from .seek import find_record_file
 
 # Workflow Run Crate: the crate also describes a run of the workflow, with its parameter values.
 # 0.6 is the version built on RO-Crate 1.3; 0.5 is built on 1.1
@@ -95,11 +95,11 @@ def create_ro_crate(dest_path, workflow_schema_filename=None, input_paths=(), ou
     see :func:`~fair_metadata_integration.isa.add_investigation`. Its name and description
     are the crate's, unless *name* or *description* is given.
 
-    Without *part_of* (and unless *find_record* is False), the record the data belongs to is
-    looked up next to the inputs: a fame.json or seek.json file in an input's folder, which
-    names the record (e.g. a SEEK assay) by its URL (see :func:`record_from_folder`). A
-    *part_of* given wins over such a file, with a warning when they differ. A package (with
-    *investigation*) is not looked up for: its records are the investigation's.
+    A file next to the inputs that names the ISA record the data belongs to (a fame.json or
+    seek.json in an input's folder, e.g. the record as FAME serves it) is packaged in the crate
+    as it is, about the crate's root, unless *find_record* is False; it is not read. A record
+    given as *part_of* is stated as the root's isPartOf. A package (with *investigation*) gets
+    no such file: its records are the investigation's.
 
     Files in *dest_path* that the crate does not describe are listed in a warning.
     """
@@ -137,8 +137,8 @@ def create_zarr_ro_crate(store_path, metadata_paths=(), metadata_conforms_to=Non
     'name', 'url' and 'version'), 'start_time' and 'end_time'; *measurements* map the names
     of values measured on it to a value, or to a mapping of its 'value', 'description' and 'unit'.
 
-    *part_of* and *find_record* are as for :func:`create_ro_crate`, the record being looked up
-    next to the sources.
+    *part_of* and *find_record* are as for :func:`create_ro_crate`, the record file being looked
+    for next to the sources.
 
     *investigation* is as for :func:`create_ro_crate`: with *investigation*,
     the store's crate is also the package of a single conversion, an ISA investigation in a
@@ -187,25 +187,38 @@ def create_zarr_ro_crate(store_path, metadata_paths=(), metadata_conforms_to=Non
     return crate
 
 
-def records_of_sources(source_paths):
-    """The records (as for *part_of*) named by a file next to the local source paths, each once; a broken file is
-    warned about and left out."""
-    records, folders = {}, set()
-    for item in local_paths(source_paths):
+def record_files(paths):
+    """The record files (see :func:`~fair_metadata_integration.seek.find_record_file`) next to the local *paths*,
+    each once."""
+    files, folders = [], set()
+    for item in local_paths(paths):
         # files in the same folder share its record file: looked for once (a run can have thousands of tiles)
         if not os.path.isdir(item):
             folder = os.path.dirname(os.path.abspath(item))
             if folder in folders:
                 continue
             folders.add(folder)
-        try:
-            found = record_from_folder(item)
-        except (OSError, ValueError) as error:
-            warnings.warn(f'The record of source {item} could not be read: {error}')
-            continue
-        for record in found if isinstance(found, list) else [found] if found else []:
-            records.setdefault(record['url'], record)
-    return list(records.values())
+        found = find_record_file(item)
+        if found is not None and os.path.abspath(found) not in map(os.path.abspath, files):
+            files.append(found)
+    return files
+
+
+def add_record_files(crate, files, crate_path):
+    """Package the record *files* in the crate as they are, each about the crate's root."""
+    for index, path in enumerate(files):
+        if relative_path_inside(path, crate_path) is not None:
+            entity = add_data_entity(crate, path, crate_path)
+        else:
+            name = os.path.basename(path)
+            if index:
+                stem, ext = os.path.splitext(name)
+                name = f'{stem}-{index + 1}{ext}'
+            entity = crate.add_file(source=path, dest_path=name,
+                                    properties=get_encoding_format_property(crate, path))
+            entity['name'] = name
+        entity['description'] = 'The ISA record (e.g. in FAME / SEEK) the data belongs to, as it was given'
+        entity['about'] = crate.root_dataset
 
 
 def local_paths(items):
@@ -217,25 +230,13 @@ def local_paths(items):
             yield item
 
 
-def choose_part_of(part_of, found):
-    """*part_of* if given (warning when the records found next to the sources differ), else the records found."""
-    if not part_of:
-        return found or None
-    given = {record if not isinstance(record, Mapping) else record.get('url')
-             for record in (part_of if isinstance(part_of, (list, tuple)) else [part_of])}
-    if found and {record['url'] for record in found} != {str(url) for url in given}:
-        warnings.warn(f'The record given ({", ".join(sorted(map(str, given)))}) differs from the one next to the '
-                      f'sources ({", ".join(record["url"] for record in found)}): the one given is used')
-    return part_of
-
-
 def build_ro_crate(dest_path, workflow_schema_filename=None, input_paths=(), output_paths=(), metadata_paths=(),
                    parameters=None, copy_inputs=False, copy_outputs=False, gen_preview=True,
                    name=None, description=None, metadata_conforms_to=None, ome_version=None,
                    run_name=None, start_time=None, end_time=None, software=None, license=None,
                    part_of=None, investigation=None, find_record=True, record_paths=None):
-    """The crate :func:`create_ro_crate` writes, not written yet. The record the data belongs to is
-    looked up next to *record_paths* (by default the inputs), as :func:`create_ro_crate` describes."""
+    """The crate :func:`create_ro_crate` writes, not written yet. The record file is looked for next
+    to *record_paths* (by default the inputs), as :func:`create_ro_crate` describes."""
     if parameters is not None and workflow_schema_filename is None:
         raise ValueError('Parameter values need a workflow to be the values of')
     if investigation is not None:
@@ -244,9 +245,6 @@ def build_ro_crate(dest_path, workflow_schema_filename=None, input_paths=(), out
         description = description if description is not None else investigation.get('description')
     if isinstance(input_paths, (str, os.PathLike, Mapping)):
         input_paths = [input_paths]
-    if find_record and investigation is None:
-        part_of = choose_part_of(part_of, records_of_sources(input_paths if record_paths is None
-                                                             else record_paths))
     crate = ROCrate()
     crate.metadata.extra_terms = dict(EXTRA_TERMS)
     if name is not None:
@@ -282,6 +280,8 @@ def build_ro_crate(dest_path, workflow_schema_filename=None, input_paths=(), out
                                   crate_path=dest_path), run)
     if part_of:
         add_part_of(crate, part_of)
+    if find_record and investigation is None:
+        add_record_files(crate, record_files(input_paths if record_paths is None else record_paths), dest_path)
 
     if gen_preview:
         crate.add(CratePreview(crate, properties={'name': 'Preview of the crate',

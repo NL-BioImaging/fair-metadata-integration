@@ -62,30 +62,39 @@ def record_mapping(base, record):
     return mapping
 
 
-def record_from_folder(path, names=RECORD_FILE_NAMES):
-    """The SEEK record (e.g. an assay) the data at *path* belongs to, as a mapping of its 'url' and 'name', from a
-    JSON file in its folder; None if there is none.
-
-    The file (the first of *names* found) is looked for in the folder *path* is in and, when *path* is a folder,
-    in *path* itself first. It holds either the record as SEEK's JSON:API serves it, e.g.
-
-        curl -H "Accept: application/vnd.api+json" https://seek.famenl.org/assays/46 > fame.json
-
-    or a mapping of its 'url' and optionally 'name' and 'description', or only its URL as a JSON string; or a list of
-    those, for data that belongs to several records (then a list is returned).
-    """
+def find_record_file(path, names=RECORD_FILE_NAMES):
+    """The file next to the data at *path* that names the ISA record it belongs to (the first of *names* found), or
+    None. It is looked for in the folder *path* is in and, when *path* is a folder, in *path* itself first."""
     path = os.fspath(path)
     folders = ([path] if os.path.isdir(path) else []) + [os.path.dirname(os.path.abspath(path))]
     for folder in folders:
         for name in names:
             file_path = os.path.join(folder, name)
             if os.path.isfile(file_path):
-                try:
-                    with open(file_path, encoding='utf-8') as file:
-                        return read_record_reference(json.load(file))
-                except ValueError as error:
-                    raise ValueError(f'{file_path}: {error}') from None
+                return file_path
     return None
+
+
+def record_from_folder(path, names=RECORD_FILE_NAMES):
+    """The SEEK record (e.g. an assay) the data at *path* belongs to, as a mapping of its 'url' and 'name', read
+    from the record file next to it (see :func:`find_record_file`); None if there is none.
+
+    The file holds either the record as SEEK's JSON:API serves it, e.g.
+
+        curl -H "Accept: application/vnd.api+json" https://seek.famenl.org/assays/46 > fame.json
+
+    or a mapping of its 'url' and optionally 'name' and 'description', or only its URL as a JSON string; or a list of
+    those, for data that belongs to several records (then a list is returned). A crate does not read it: it
+    packages the file as it is.
+    """
+    file_path = find_record_file(path, names)
+    if file_path is None:
+        return None
+    try:
+        with open(file_path, encoding='utf-8') as file:
+            return read_record_reference(json.load(file))
+    except ValueError as error:
+        raise ValueError(f'{file_path}: {error}') from None
 
 
 def read_record_reference(content):

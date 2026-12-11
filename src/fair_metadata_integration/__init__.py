@@ -4,7 +4,7 @@ from .files import PARAMETERS_FILE_NAME, WORKFLOW_CONFIG_NAME, plain_value, writ
 from .isa import ISA_PROFILE
 from .licenses import COMMON_LICENSES, DEFAULT_LICENSE
 from .metadata_integration import create_ro_crate, create_zarr_ro_crate, get_ome_zarr_version
-from .seek import RECORD_FILE_NAMES, investigation_from_seek, record_from_folder
+from .seek import RECORD_FILE_NAMES, find_record_file, investigation_from_seek, record_from_folder
 
 __all__ = [
     "COMMON_LICENSES",
@@ -15,6 +15,7 @@ __all__ = [
     "get_ome_zarr_version",
     "investigation_from_seek",
     "record_from_folder",
+    "find_record_file",
     "RECORD_FILE_NAMES",
     "ISA_PROFILE",
     "bilayers_config",

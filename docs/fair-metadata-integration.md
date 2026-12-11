@@ -49,7 +49,7 @@ their URLs exist before any image does.
 | ① Planning | Investigation, study, assay, people, funding | FAME ISA records (MANUAL) | Package crate (REMBI *Study*) |
 | ① Planning | Biosample, specimen, preparation | FAME samples / assay fields (MANUAL) | Package crate (REMBI *Biosample* / *Specimen*) |
 | ① Planning | Licence, imaging method term | FAME investigation / project (MANUAL) | Package crate |
-| ② Conversion | Which FAME record the data belongs to | The record's URL, given to the converter or in a JSON file in the source folder (see below) | `isPartOf` of the OME-Zarr crate, packaging |
+| ② Conversion | Which FAME record the data belongs to | The record's URL given to the converter, or a JSON file in the source folder (see below) | OME-Zarr crate: the URL as its record, the file packaged in it |
 | ② Conversion | Acquisition | Image files, at conversion | OME-Zarr crates (REMBI *Image acquisition*) |
 | ②b Ingest (interim, optional) | Acquisition metadata | OME-Zarr crates | FAME, until SEEK reads ISA RO-Crates natively |
 | ②c Processing | Processing, analysis | Workflow runs (tool, version, parameters) | Run crates (REMBI *Analysis*) |
@@ -67,21 +67,24 @@ data.
 
 ### The FAME record of the data, at conversion
 
-The FAME record's URL is best known at or before conversion, so that each
-OME-Zarr crate says which record it belongs to (`isPartOf`) from the start. It
-is given in one of two ways, the first that is found being used:
+Which FAME record the data belongs to is best known at or before conversion, so
+that each crate says so from the start. It is given in either or both of two
+ways:
 
-1. **Its URL**, given to the converter (an argument, or later a field next to
-   the licence in the converter's interface).
-2. **A JSON file in the source folder**, which the converter, through this
-   package, looks for. Either the record as FAME serves it:
+1. **Its URL**, given to the converter (an argument, or a field next to the
+   licence in the converter's interface): the crate states it as the record the
+   data is part of (`isPartOf`).
+2. **A JSON file in the source folder** (`fame.json` or `seek.json`), which
+   the converter, through this package, looks for: it is packaged in the crate
+   as it is, and linked from it as being about the data. It is not read, so it
+   needs no fixed format; e.g. the record as FAME serves it:
    ```bash
    curl -H "Accept: application/vnd.api+json" https://seek.famenl.org/assays/46 > fame.json
    ```
-   or only its URL: `{"url": "https://seek.famenl.org/assays/46"}`.
 
-With neither, packaging adds the `isPartOf` later. The record's URL is a pointer
-to where the metadata is, not a second place to enter metadata.
+A run's crate does the same with the files next to its inputs. With neither,
+packaging adds the `isPartOf` later. The record is a pointer to where the
+metadata is, not a second place to enter metadata.
 
 ### Reusing records
 
@@ -105,7 +108,8 @@ person to confirm.
 ### What links to what
 
 - **OME-Zarr crate → SEEK.** Its root is `isPartOf` its SEEK record: written at
-  conversion when the record's URL is known, otherwise added at packaging.
+  conversion when the record's URL is given, otherwise added at packaging. A
+  record file next to the sources is packaged in the crate as it is.
 - **Package crate → OME-Zarr crates.** Each assay `Dataset` has its OME-Zarr
   stores as parts, as nested crates, included as they are.
 - **Package crate → SEEK.** The investigation, each study and each assay have
@@ -327,21 +331,18 @@ Towards the goal in part 1: one manual entry point (FAME), and the package
 crate submitted to the BioImage Archive as it is, carrying everything REMBI
 asks for.
 
-1. ~~**The SEEK record of the data at conversion**~~ (done): every crate
-   (a run's and a store's, not a package's) looks for a `fame.json` or
-   `seek.json` file in the folder of each input, and takes the record it names
-   as `part_of`: the
-   record as SEEK's JSON:API serves it, or `{"url": ...}`. A `part_of` given
-   wins over the file, with a warning when they differ. `record_from_folder()`
-   reads the file on its own.
+1. ~~**The SEEK record of the data at conversion**~~ (done): a record given
+   as `part_of` is the root's `isPartOf`; a `fame.json` or `seek.json` file
+   next to the inputs of a run's or a store's crate (not a package's) is
+   packaged in it as it is, about its root.
 2. *Optional*: a command that writes that file from a record's URL (e.g.
    `fmi fame-link <url> <folder>`), checking the record exists.
 3. *Outside this repository*: ~~a field for the record's URL in
    biomero-converter~~ (done: in each input's Metadata window, next to its
    licence, and `--isa_record`), passed as `part_of`. The other tools
-   (muvis-align, fair-segmentation, bilayers containers) get the record from a
-   `fame.json` next to their inputs without changes; a field to give it
-   explicitly is added only where wanted.
+   (muvis-align, fair-segmentation, bilayers containers) package a `fame.json`
+   next to their inputs without changes; a field to give the URL explicitly is
+   added only where wanted.
 4. **Package crate copies in SEEK metadata**: `investigation_from_seek` reads
    what REMBI asks for (descriptions, people, samples, licence), not only the
    tree, so the crate submitted carries all of it.

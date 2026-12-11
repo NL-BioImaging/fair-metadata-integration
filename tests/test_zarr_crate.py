@@ -357,6 +357,8 @@ ASSAY_URL = 'https://seek.famenl.org/assays/46'
 
 
 class TestRecordNextToSources:
+    """A record file (fame.json or seek.json) next to the sources is packaged in the store's crate as it is."""
+
     def convert(self, tmp_path, record_file=None, content=None, source_is_folder=False, **kwargs):
         source = tmp_path / 'acquisition' / ('scan' if source_is_folder else 'scan.tiff')
         if source_is_folder:
@@ -370,40 +372,32 @@ class TestRecordNextToSources:
             (folder / record_file).write_text(json.dumps(content), encoding='utf-8')
         store = make_ome_zarr_v3(tmp_path / 'scan.ome.zarr')
         create_zarr_ro_crate(store, source_paths=[source], gen_preview=False, **kwargs)
-        return read_entities(store)
+        return store, read_entities(store)
 
-    def test_seek_record_as_served(self, tmp_path):
-        entities = self.convert(tmp_path, 'fame.json', SEEK_ASSAY)
-        assert entities['./']['isPartOf'] == {'@id': ASSAY_URL}
-        assert entities[ASSAY_URL]['name'] == 'EM tiles'
+    def test_record_file_is_packaged_as_it_is(self, tmp_path):
+        store, entities = self.convert(tmp_path, 'fame.json', SEEK_ASSAY)
+        assert json.loads((store / 'fame.json').read_text(encoding='utf-8')) == SEEK_ASSAY
+        assert entities['fame.json']['about'] == {'@id': './'}
+        assert {'@id': 'fame.json'} in as_list(entities['./']['hasPart'])
+        assert 'isPartOf' not in entities['./']        # it is linked, not read
 
-    def test_url_only(self, tmp_path):
-        entities = self.convert(tmp_path, 'seek.json', {'url': ASSAY_URL})
-        assert entities['./']['isPartOf'] == {'@id': ASSAY_URL}
+    def test_any_content(self, tmp_path):
+        store, entities = self.convert(tmp_path, 'seek.json', {'whatever': 'FAME gave'})
+        assert (store / 'seek.json').exists() and 'seek.json' in entities
 
     def test_in_a_source_folder(self, tmp_path):
-        entities = self.convert(tmp_path, 'fame.json', ASSAY_URL, source_is_folder=True)
-        assert entities['./']['isPartOf'] == {'@id': ASSAY_URL}
+        store, entities = self.convert(tmp_path, 'fame.json', ASSAY_URL, source_is_folder=True)
+        assert 'fame.json' in entities
 
     def test_none(self, tmp_path):
-        assert 'isPartOf' not in self.convert(tmp_path)['./']
+        store, entities = self.convert(tmp_path)
+        assert 'fame.json' not in entities and 'isPartOf' not in entities['./']
 
-    def test_given_record_wins(self, tmp_path):
-        other = 'https://seek.famenl.org/assays/47'
-        with pytest.warns(UserWarning, match='differs'):
-            entities = self.convert(tmp_path, 'fame.json', SEEK_ASSAY, part_of=other)
-        assert entities['./']['isPartOf'] == {'@id': other}
-
-    def test_given_record_the_same_does_not_warn(self, tmp_path, recwarn):
-        entities = self.convert(tmp_path, 'fame.json', SEEK_ASSAY, part_of=ASSAY_URL)
+    def test_given_record_and_record_file(self, tmp_path):
+        store, entities = self.convert(tmp_path, 'fame.json', SEEK_ASSAY, part_of=ASSAY_URL)
         assert entities['./']['isPartOf'] == {'@id': ASSAY_URL}
-        assert not [warning for warning in recwarn if 'differs' in str(warning.message)]
-
-    def test_broken_file_warns(self, tmp_path):
-        with pytest.warns(UserWarning, match='could not be read'):
-            entities = self.convert(tmp_path, 'fame.json', {'data': {'id': '46'}})
-        assert 'isPartOf' not in entities['./']
+        assert 'fame.json' in entities
 
     def test_lookup_can_be_switched_off(self, tmp_path):
-        entities = self.convert(tmp_path, 'fame.json', SEEK_ASSAY, find_record=False)
-        assert 'isPartOf' not in entities['./']
+        store, entities = self.convert(tmp_path, 'fame.json', SEEK_ASSAY, find_record=False)
+        assert 'fame.json' not in entities and not (store / 'fame.json').exists()
