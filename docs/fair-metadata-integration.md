@@ -20,10 +20,9 @@ package RO-Crate.
 
 - **One manual entry point**: currently FAME (SEEK). Whatever a person types goes
   in there; everything else is taken from the image files, from the workflow
-  runs, or from FAME through its API. The entry point may later move to
-  structured forms (e.g. based on
-  [MIHCSME](https://doi.org/10.1038/s41597-023-02367-w), which maps REMBI onto
-  ISA; not available yet), feeding FAME; nothing downstream would change.
+  runs, or from FAME through its API. The entry point may later move (see
+  [Future developments](#future-developments-tentative)); nothing downstream
+  would change.
 - **One persistent record**: the SEEK record is kept throughout the life of the
   data. Its data files point to the data once published: the BioImage Archive
   URL. A local location is not recorded: it means nothing outside the group.
@@ -120,8 +119,8 @@ person to confirm.
 
 ### The metadata models
 
-- **SEEK** holds the ISA structure; FAME's records are planned to follow
-  MIHCSME. The standard SEEK model has no fields for acquisition settings (e.g.
+- **SEEK** holds the ISA structure; FAME's records may come to follow MIHCSME
+  (see future developments, tentative). The standard SEEK model has no fields for acquisition settings (e.g.
   immersion medium), licence or imaging method: those need extended metadata
   on the instance, or come from the image files only.
 - **The BioImage Archive** takes REMBI, which has no investigation layer: that
@@ -129,6 +128,25 @@ person to confirm.
 
 The SEEK records of the current examples were filled in after their BioImage
 Archive submission, so they do not show the order described here.
+
+### Future developments (tentative)
+
+Possible developments outside this repository, which would change parts of the
+plan. None of them is certain or scheduled; the plan does not depend on them.
+
+1. **ISA metadata from the MIHCSME model.**
+   [MIHCSME](https://doi.org/10.1038/s41597-023-02367-w) maps REMBI onto ISA,
+   and is being developed to be the source of the ISA and REMBI metadata, e.g.
+   through forms generated from it. Its metadata would then be ingested into
+   FAME automatically, replacing manual entry at ① (the one manual entry point
+   moves to the forms). Nothing after ① would change. Affects: the
+   [to-do list](#to-do) gains an ingest from MIHCSME into FAME.
+2. **The BioImage Archive reads RO-Crates and extracts REMBI itself.** The
+   package crate would then be the submission, and building REMBI here (to-do 6)
+   would shrink to making sure the crate carries everything REMBI needs.
+3. **Native ISA RO-Crate support in SEEK** (in development). SEEK would read
+   the crates itself, and the interim ingest (②b, to-do 7) would no longer be
+   needed.
 
 ### To check before relying on this
 
@@ -324,9 +342,12 @@ package crate.
    submission (its `S-BIAD…`) contained, and packages only the rest.
 6. **REMBI submission builder**: the package crate to a BioImage Archive
    submission, then SEEK data files created as links to its BioImage Archive
-   URL, and earlier accessions listed as related studies.
+   URL, and earlier accessions listed as related studies. Could shrink if the
+   BioImage Archive comes to read RO-Crates itself (see future developments,
+   tentative).
 7. *Interim*: a script that reads OME-Zarr crates and fills in SEEK fields
-   through the API, until SEEK reads ISA RO-Crates natively.
+   through the API, until SEEK reads ISA RO-Crates natively (see future
+   developments, tentative).
 8. *Optional*: search SEEK (sample ids, names) to suggest a record for data
    without a record URL, for a person to confirm.
 
