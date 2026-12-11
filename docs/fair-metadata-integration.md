@@ -53,7 +53,7 @@ their URLs exist before any image does.
 | ② Conversion | Acquisition | Image files, at conversion | OME-Zarr crates (REMBI *Image acquisition*) |
 | ②b Ingest (interim, optional) | Acquisition metadata | OME-Zarr crates | FAME, until SEEK reads ISA RO-Crates natively |
 | ②c Processing | Processing, analysis | Workflow runs (tool, version, parameters) | Run crates (REMBI *Analysis*) |
-| ③ Packaging | All of the above, for data not yet submitted | FAME (copied in) + OME-Zarr and run crates (nested) | Submission |
+| ③ Packaging | All of the above, for the data to submit | FAME (copied in) + OME-Zarr and run crates (nested) | Submission |
 | ④ Submission | All of it, as it is | Package crate | BioImage Archive study `S-BIAD…`, its REMBI derived by the archive |
 | ⑤ Back-link | Where the data is | BioImage Archive URL | FAME data files, created then |
 
@@ -92,8 +92,8 @@ their URL; nothing is matched by searching.
 
 New data means a new BioImage Archive submission:
 
-- Packaging takes only the data not submitted yet; the package crate has the
-  same investigation, study and assay URLs as the earlier ones.
+- A package holds the new data; the package crate has the same investigation,
+  study and assay URLs as the earlier ones.
 - Each submission gets its own accession, and its FAME data files link to it.
   Data submitted earlier keeps its link. The new submission can list the earlier
   accessions (found in FAME) as related studies.
@@ -146,7 +146,7 @@ plan. None of them is certain or scheduled; the plan does not depend on them.
    moves to the forms). Nothing after ① would change. Affects: the
    [to-do list](#to-do) gains an ingest from MIHCSME into FAME.
 2. **Native ISA RO-Crate support in SEEK** (in development). SEEK would read
-   the crates itself, and the interim ingest (②b, to-do 7) would no longer be
+   the crates itself, and the interim ingest (②b, to-do 6) would no longer be
    needed.
 
 ### To check before relying on this
@@ -345,15 +345,13 @@ asks for.
 4. **Package crate copies in SEEK metadata**: `investigation_from_seek` reads
    what REMBI asks for (descriptions, people, samples, licence), not only the
    tree, so the crate submitted carries all of it.
-5. **Only data not yet submitted**: packaging keeps a record of what each
-   submission (its `S-BIAD…`) contained, and packages only the rest.
-6. **Back-link after submission**: once the package crate is submitted (as it
+5. **Back-link after submission**: once the package crate is submitted (as it
    is) and has its accession, SEEK data files are created as links to its
    BioImage Archive URL, and earlier accessions are listed as related studies.
-7. *Interim*: a script that reads OME-Zarr crates and fills in SEEK fields
+6. *Interim*: a script that reads OME-Zarr crates and fills in SEEK fields
    through the API, until SEEK reads ISA RO-Crates natively (see future
    developments).
-8. *Optional*: search SEEK (sample ids, names) to suggest a record for data
+7. *Optional*: search SEEK (sample ids, names) to suggest a record for data
    without a record URL, for a person to confirm.
 
 ### Open points
