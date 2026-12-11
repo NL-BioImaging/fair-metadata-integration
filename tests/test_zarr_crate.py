@@ -403,3 +403,7 @@ class TestRecordNextToSources:
         with pytest.warns(UserWarning, match='could not be read'):
             entities = self.convert(tmp_path, 'fame.json', {'data': {'id': '46'}})
         assert 'isPartOf' not in entities['./']
+
+    def test_lookup_can_be_switched_off(self, tmp_path):
+        entities = self.convert(tmp_path, 'fame.json', SEEK_ASSAY, find_record=False)
+        assert 'isPartOf' not in entities['./']

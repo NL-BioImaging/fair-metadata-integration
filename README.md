@@ -195,7 +195,8 @@ create_ro_crate("package", investigation=investigation,
   curl -H "Accept: application/vnd.api+json" https://seek.famenl.org/assays/46 > fame.json
   ```
 
-  A `part_of` given wins over the file, with a warning when they differ.
+  A `part_of` given wins over the file, with a warning when they differ;
+  `find_record=False` switches the lookup off.
   `record_from_folder(path)` reads the file on its own.
 
 `create_ro_crate` warns about files in the crate's folder that the crate does

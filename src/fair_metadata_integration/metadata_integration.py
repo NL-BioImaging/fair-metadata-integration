@@ -110,7 +110,8 @@ def create_ro_crate(dest_path, workflow_schema_filename=None, input_paths=(), ou
 
 def create_zarr_ro_crate(store_path, metadata_paths=(), metadata_conforms_to=None, description=None,
                          ome_version=None, gen_preview=True, source_paths=(), acquisition_metadata=(),
-                         derivation=None, measurements=None, license=None, part_of=None, investigation=None):
+                         derivation=None, measurements=None, license=None, part_of=None, investigation=None,
+                         find_record=True):
     """Write an RO-Crate into the existing OME-Zarr store *store_path*, describing it; return the crate.
 
     Only ro-crate-metadata.json (with *gen_preview* the preview, and the 'list_file' of a group
@@ -130,8 +131,8 @@ def create_zarr_ro_crate(store_path, metadata_paths=(), metadata_conforms_to=Non
     'name', 'url' and 'version'), 'start_time' and 'end_time'; *measurements* map the names
     of values measured on it to a value, or to a mapping of its 'value', 'description' and 'unit'.
 
-    *part_of* is as for :func:`create_ro_crate`. Without it, the record the sources belong to is
-    looked up next to them: a fame.json or seek.json file in a source's folder, which names the
+    *part_of* is as for :func:`create_ro_crate`. Without it (and unless *find_record* is False),
+    the record the sources belong to is looked up next to them: a fame.json or seek.json file in a source's folder, which names the
     record (e.g. a SEEK assay) by its URL (see :func:`record_from_folder`). A *part_of* given
     wins over such a file, with a warning when they differ.
 
@@ -145,7 +146,8 @@ def create_zarr_ro_crate(store_path, metadata_paths=(), metadata_conforms_to=Non
     outside = [str(path) for path in metadata_paths if relative_path_inside(path, store_path) is None]
     if outside:
         raise ValueError(f'Metadata files must be in the store {store_path}: {", ".join(outside)}')
-    part_of = choose_part_of(part_of, records_of_sources(source_paths))
+    if find_record:
+        part_of = choose_part_of(part_of, records_of_sources(source_paths))
     investigation = investigation or {}
     if description is None and not investigation.get('description'):
         has_labels = os.path.isdir(os.path.join(store_path, 'labels'))
