@@ -1,0 +1,23 @@
+flowchart LR
+    P["<b>① Planning in FAME</b><br/>investigation · study · assay<br/>samples · licence<br/><b>MANUAL — the only entry point</b>"]
+    C["<b>② Conversion</b><br/>OME-Zarr RO-Crate<br/><i>acquisition from the image files</i>"]
+    R["<b>②c Processing</b><br/>run crates<br/><i>workflow · parameters</i>"]
+    K["<b>③ Packaging</b><br/>package RO-Crate (ISA profile)<br/><i>data not yet submitted</i>"]
+    B[("<b>④ BioImage Archive</b><br/>S-BIAD… · full REMBI")]
+    F["<b>⑤ FAME data files</b><br/>link to the<br/>BioImage Archive URL"]
+
+    P -- "record URL or fame.json<br/>→ isPartOf" --> C
+    C --> R
+    P -- "metadata copied in<br/>+ sameAs" --> K
+    C == "nested" ==> K
+    R == "nested" ==> K
+    K == "REMBI generated" ==> B
+    B -- "accession" --> F
+    C -. "②b interim ingest<br/>(until native ISA RO-Crate in SEEK)" .-> P
+
+    classDef seek fill:#e8f1fb,stroke:#2a6f97,color:#1b3a4f
+    classDef crate fill:#eef7ee,stroke:#3c8c4a,color:#1f4a27
+    classDef bia fill:#fdf1e6,stroke:#c46a1b,color:#5a3208
+    class P,F seek
+    class C,R,K crate
+    class B bia

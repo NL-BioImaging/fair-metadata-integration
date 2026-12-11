@@ -188,7 +188,7 @@ create_ro_crate("package", investigation=investigation,
 
 `create_ro_crate` warns about files in the crate's folder that the crate does
 not describe, e.g. results that were not given as outputs. See
-[docs/packaging-design.md](docs/packaging-design.md) for the design.
+[docs/fair-metadata-integration.md](docs/fair-metadata-integration.md) for the design.
 
 ### Helpers for writing a run's files
 
@@ -492,10 +492,10 @@ pip install -e ".[test]"
 pytest
 ```
 
-Design notes and plans are in [`docs/`](docs/): how SEEK, the RO-Crates and the
-BioImage Archive link ([linking-records.md](docs/linking-records.md)), and the
-planned packaging of a study as one ISA RO-Crate
-([packaging-design.md](docs/packaging-design.md)).
+The design and plan are in
+[docs/fair-metadata-integration.md](docs/fair-metadata-integration.md): the
+metadata flow from planning in SEEK (FAME) to a BioImage Archive submission,
+the packaging of a study as one ISA RO-Crate, and the to-do list.
 
 To inspect an example crate (OME-Zarr input, OME-Zarr and CellProfiler CSV
 outputs), `test_example_crate` writes one and prints its path and that of its

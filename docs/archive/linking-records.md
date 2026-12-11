@@ -1,11 +1,13 @@
 # Linking SEEK, RO-Crates and the BioImage Archive
 
+> **Archived** (2026-12-10 version). Superseded by [FAIR metadata integration](../fair-metadata-integration.md); kept for its original table and diagram.
+
 How the records of one imaging study link to each other: the ISA records in
 [FAIRDOM SEEK](https://seek4science.org/), the RO-Crate of each OME-Zarr
 store, a package RO-Crate of the whole study, and its
 [BioImage Archive](https://www.ebi.ac.uk/bioimage-archive/) submission. It is a
 design note for packaging work in this repository, not a description of what is
-implemented; the [packaging design](packaging-design.md) is the plan.
+implemented; the [packaging design](../fair-metadata-integration.md) is the plan.
 
 ## The chicken-and-egg problem
 
@@ -32,7 +34,7 @@ so it can link to everything before it.
 
 ## What links to what
 
-![How SEEK, the RO-Crates and the BioImage Archive link](diagrams/ro-crate-links.png)
+![How SEEK, the RO-Crates and the BioImage Archive link](ro-crate-links.png)
 
 - **Package crate → OME-Zarr crates.** Each assay `Dataset` has its OME-Zarr
   stores as parts, as nested crates. The OME-Zarr crates are included as they
@@ -60,7 +62,7 @@ fragile.
   source images only by where they are. A source that is not in the crate has a
   local `#` id and its `localPath` relative to the crate; a published source
   has its URL as its id. See "Files outside the crate" and "Data on the web" in
-  the [README](../README.md).
+  the [README](../../README.md).
 - **`part_of` at packaging, not at conversion.** A link from an OME-Zarr crate
   up to its SEEK assay would need the assay's URL at conversion time, which an
   automated pipeline does not have, so the converter does not write one. The
@@ -69,23 +71,23 @@ fragile.
 - **Packaging is the missing piece**: `create_ro_crate()` with an
   `investigation`, following the ISA RO-Crate profile (which DataPLANT's ARC
   uses for the same structure) on RO-Crate 1.3. See the
-  [packaging design](packaging-design.md).
+  [packaging design](../fair-metadata-integration.md).
 
 ## To check before relying on this
 
 - The BioImage Archive's current submission format for links to related
   records, and whether it treats RO-Crates as more than plain files.
-- See also the open points of the [packaging design](packaging-design.md).
+- See also the open points of the [packaging design](../fair-metadata-integration.md).
 - Whether the SEEK instance can snapshot an investigation with a DOI (FAIRDOMHub
   can), to link a fixed version rather than a record that keeps changing.
 
 ## The diagram
 
-[`diagrams/ro-crate-links.mmd`](diagrams/ro-crate-links.mmd) is its Mermaid
+[`ro-crate-links.mmd`](ro-crate-links.mmd) is its Mermaid
 source, which GitHub also renders in a fenced `mermaid` code block. After
 editing it, render the PNG again with a headless Edge or Chrome (no Node needed;
 needs Pillow, and loads mermaid.js from a CDN):
 
 ```bash
-python docs/diagrams/render_mermaid.py docs/diagrams/ro-crate-links.mmd
+python docs/diagrams/render_mermaid.py docs/archive/ro-crate-links.mmd
 ```

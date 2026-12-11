@@ -1,8 +1,8 @@
 """Render a Mermaid diagram (.mmd) to PNG with a headless Chromium browser (Edge or Chrome).
 
-    python docs/diagrams/render_mermaid.py docs/diagrams/ro-crate-links.mmd
+    python docs/diagrams/render_mermaid.py docs/diagrams/metadata-flow.mmd
 
-writes docs/diagrams/ro-crate-links.png next to it (or the path given with --output).
+writes docs/diagrams/metadata-flow.png next to it (or the path given with --output).
 
 Needs no Node or Mermaid CLI: the browser loads mermaid.js from the jsDelivr CDN (only the
 library is downloaded; the diagram stays local) and takes a screenshot, which is then cropped
