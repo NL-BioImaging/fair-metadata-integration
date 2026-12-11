@@ -333,8 +333,10 @@ package crate.
    reads the file on its own.
 2. *Optional*: a command that writes that file from a record's URL (e.g.
    `fmi fame-link <url> <folder>`), checking the record exists.
-3. *Outside this repository*: a field for the record's URL next to the licence
-   in biomero-converter (and the other converters), passed as `part_of`.
+3. *Outside this repository*: ~~a field for the record's URL in
+   biomero-converter~~ (done: in each input's Metadata window, next to its
+   licence, and `--isa_record`), passed as `part_of`; the other converters
+   still to do.
 4. **Package crate copies in SEEK metadata**: `investigation_from_seek` reads
    what the REMBI submission needs (descriptions, people, samples, licence), not
    only the tree, so the submission is built from the package crate alone.
