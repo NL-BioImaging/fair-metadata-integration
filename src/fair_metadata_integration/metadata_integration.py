@@ -47,6 +47,12 @@ EXTRA_TERMS = {
     "preparation_method": "https://www.wikidata.org/wiki/Property:P1537",
     "specimen": "http://purl.obolibrary.org/obo/HSO_0000308",
     "BioChemEntity": "https://schema.org/BioChemEntity",
+    # what a package says of its assays' samples and protocols (Bioschemas, as the ISA RO-Crate profile uses)
+    "Sample": "https://bioschemas.org/Sample",
+    "LabProcess": "https://bioschemas.org/LabProcess",
+    "LabProtocol": "https://bioschemas.org/LabProtocol",
+    "executesLabProtocol": "https://bioschemas.org/properties/executesLabProtocol",
+    "labEquipment": "https://bioschemas.org/properties/labEquipment",
 }
 
 
@@ -253,7 +259,8 @@ def build_ro_crate(dest_path, workflow_schema_filename=None, input_paths=(), out
         description = (f'A run of the workflow {os.path.basename(workflow_schema_filename)}, with its data'
                        if workflow_schema_filename is not None else 'Data and the metadata describing it')
     crate.root_dataset['description'] = description
-    crate.root_dataset['license'] = add_license_entity(crate, license or DEFAULT_LICENSE)
+    crate.root_dataset['license'] = add_license_entity(
+        crate, license or (investigation or {}).get('license') or DEFAULT_LICENSE)
     describe_ome_zarr_root(crate, dest_path, ome_version)
 
     output_entities = [add_data_group(crate, item, partial(add_data_entity, crate, crate_path=dest_path,

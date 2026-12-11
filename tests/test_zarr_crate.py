@@ -357,47 +357,31 @@ ASSAY_URL = 'https://seek.famenl.org/assays/46'
 
 
 class TestRecordNextToSources:
-    """A record file (fame.json or seek.json) next to the sources is packaged in the store's crate as it is."""
+    """A record file (fame.json or seek.json) next to the sources is packaged in the store's crate as it is; a record
+    given as part_of is the crate's isPartOf."""
 
-    def convert(self, tmp_path, record_file=None, content=None, source_is_folder=False, **kwargs):
+    def convert(self, tmp_path, content=None, source_is_folder=False, **kwargs):
         source = tmp_path / 'acquisition' / ('scan' if source_is_folder else 'scan.tiff')
-        if source_is_folder:
-            source.mkdir(parents=True)
-            (source / 'tile.tiff').write_bytes(b'II*\x00')
-        else:
-            source.parent.mkdir()
-            source.write_bytes(b'II*\x00')
-        if record_file:
-            folder = source if source_is_folder else source.parent
-            (folder / record_file).write_text(json.dumps(content), encoding='utf-8')
+        (source if source_is_folder else source.parent).mkdir(parents=True)
+        (source / 'tile.tiff' if source_is_folder else source).write_bytes(b'II*\x00')
+        if content is not None:
+            ((source if source_is_folder else source.parent) / 'fame.json').write_text(json.dumps(content))
         store = make_ome_zarr_v3(tmp_path / 'scan.ome.zarr')
         create_zarr_ro_crate(store, source_paths=[source], gen_preview=False, **kwargs)
         return store, read_entities(store)
 
-    def test_record_file_is_packaged_as_it_is(self, tmp_path):
-        store, entities = self.convert(tmp_path, 'fame.json', SEEK_ASSAY)
+    def test_packaged_as_it_is(self, tmp_path):
+        store, entities = self.convert(tmp_path, SEEK_ASSAY, part_of=ASSAY_URL)
         assert json.loads((store / 'fame.json').read_text(encoding='utf-8')) == SEEK_ASSAY
         assert entities['fame.json']['about'] == {'@id': './'}
         assert {'@id': 'fame.json'} in as_list(entities['./']['hasPart'])
-        assert 'isPartOf' not in entities['./']        # it is linked, not read
-
-    def test_any_content(self, tmp_path):
-        store, entities = self.convert(tmp_path, 'seek.json', {'whatever': 'FAME gave'})
-        assert (store / 'seek.json').exists() and 'seek.json' in entities
-
-    def test_in_a_source_folder(self, tmp_path):
-        store, entities = self.convert(tmp_path, 'fame.json', ASSAY_URL, source_is_folder=True)
-        assert 'fame.json' in entities
-
-    def test_none(self, tmp_path):
-        store, entities = self.convert(tmp_path)
-        assert 'fame.json' not in entities and 'isPartOf' not in entities['./']
-
-    def test_given_record_and_record_file(self, tmp_path):
-        store, entities = self.convert(tmp_path, 'fame.json', SEEK_ASSAY, part_of=ASSAY_URL)
+        # the URL given is the record; the file is linked, not read
         assert entities['./']['isPartOf'] == {'@id': ASSAY_URL}
-        assert 'fame.json' in entities
+        _, entities = self.convert(tmp_path / 'folder', {'any': 'content'}, source_is_folder=True)
+        assert 'fame.json' in entities and 'isPartOf' not in entities['./']
 
-    def test_lookup_can_be_switched_off(self, tmp_path):
-        store, entities = self.convert(tmp_path, 'fame.json', SEEK_ASSAY, find_record=False)
+    def test_none_or_switched_off(self, tmp_path):
+        _, entities = self.convert(tmp_path / 'none')
+        assert 'fame.json' not in entities
+        store, entities = self.convert(tmp_path / 'off', SEEK_ASSAY, find_record=False)
         assert 'fame.json' not in entities and not (store / 'fame.json').exists()

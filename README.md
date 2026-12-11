@@ -182,7 +182,14 @@ create_ro_crate("package", investigation=investigation,
   studies and their assays from SEEK's JSON:API (public records need no token)
   and returns the `investigation` above, with each record's URL as its
   `identifier` and `url`, and its title as `name`; only each assay's `data` is
-  left to add.
+  left to add. It also reads the metadata entered in SEEK, where it is there:
+  people, licence (or the project's default), keywords, funding and
+  publications, and an assay's technology type, protocol, imaging (instrument,
+  parameters, FBbi method), organisms and samples, from SEEK's own fields and
+  from extended metadata such as FAME's REMBI types. The package then carries
+  it as the ISA RO-Crate profile describes: creators, grants, citations, and an
+  assay `about` a `LabProcess` that executes its protocols on its samples.
+  `details=False` reads only the tree.
 - `part_of` (a URL, a `dict` of its `url` and `name`, or a list) gives any crate
   an `isPartOf`.
 - **The ISA record the data belongs to**: a record given as `part_of` (its URL)
@@ -264,6 +271,29 @@ create-ro-crate crate config.yaml \
 `--software NAME [URL [VERSION]]` and `--gen-preview` / `--no-gen-preview` match
 the arguments above.
 Run `create-ro-crate --help` for details.
+
+The `fmi` command works with the SEEK records (e.g. in FAME) data belongs to;
+writes take a SEEK API token, by default from the `SEEK_TOKEN` environment
+variable:
+
+```bash
+fmi record https://seek.famenl.org/assays/46 acquisition/   # write acquisition/fame.json
+fmi suggest https://seek.famenl.org "pancreas"              # records to confirm, for data without one
+fmi ingest scan.ome.zarr --dry-run                          # interim: fill in the assay's empty acquisition fields
+fmi link-submission S-BIAD217 https://seek.famenl.org/assays/46   # after submission: link the assays to it
+```
+
+- `record`: the record as SEEK serves it, which also checks it exists
+  (`write_record_file()`).
+- `suggest`: what SEEK's search finds, for a person to confirm
+  (`suggest_records()`).
+- `ingest`: until SEEK reads ISA RO-Crates itself, fills in the acquisition
+  fields of the assay the store's crate is part of (instrument, pixels, z,
+  channels, time points; FAME's assay metadata by default), only where they
+  are empty: what was entered in SEEK is never overwritten (`ingest_crate()`).
+- `link-submission`: a SEEK data file linking to the BioImage Archive study,
+  as FAME links published data, attached to the assays; run again, it reuses
+  it (`link_submission()`).
 
 Only the workflow specification, the parameters file and metadata files are
 copied into the crate. Data inside `dest_path`, such as the outputs the workflow

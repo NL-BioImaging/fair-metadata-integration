@@ -288,3 +288,161 @@ class TestSeek:
         entities = read_entities(tmp_path)
         assert ids(entities['#assay-46']['hasPart']) == ['table.csv']
         assert entities['#assay-46']['sameAs'] == {'@id': f'{SEEK}/assays/46'}
+
+
+class FakeSeek:
+    """A SEEK instance answering like FAME: records by path, search, and the requests written to it."""
+
+    def __init__(self, records):
+        self.records = records
+        self.written = []
+
+    def urlopen(self, request, timeout=None):
+        path = request.full_url.removeprefix(SEEK)
+        if request.data is not None:
+            assert request.get_header('Authorization') == 'Token secret', 'a write without the token'
+            body = json.loads(request.data)['data']
+            self.written.append((request.get_method(), path, body))
+            if request.get_method() == 'POST':
+                body = {**body, 'id': '99'}
+                self.records['/data_files/99'] = body
+            else:
+                self.records[path] = {**self.records[path], **{key: {**self.records[path].get(key, {}), **value}
+                                                               for key, value in body.items() if key != 'id'
+                                                               and isinstance(value, dict)}}
+            return io.BytesIO(json.dumps({'data': self.records.get(path, body)}).encode())
+        if path.startswith('/search?'):
+            data = [{'id': '46', 'type': 'assays', 'attributes': {'title': 'EM tiles'}, 'links': {'self': '/assays/46'}}]
+            return io.BytesIO(json.dumps({'data': data}).encode())
+        return io.BytesIO(json.dumps({'data': self.records[path], 'meta': {'base_url': SEEK}}).encode())
+
+
+def fame_records():
+    """An investigation as FAME holds it, with its REMBI extended metadata."""
+    return {
+        '/investigations/22': {'id': '22', 'type': 'investigations', 'attributes': {'title': 'T1D EM'},
+                               'relationships': {'studies': {'data': [{'id': '20', 'type': 'studies'}]},
+                                                 'projects': {'data': [{'id': '11', 'type': 'projects'}]}}},
+        '/projects/11': {'id': '11', 'type': 'projects', 'attributes': {'default_license': 'CC0-1.0'}},
+        '/studies/20': {'id': '20', 'type': 'studies', 'attributes': {
+            'title': 'Pancreas', 'creators': [{'given_name': 'Ben', 'family_name': 'Giepmans',
+                                               'orcid': 'https://orcid.org/0000-0001-5105-5915'}],
+            'extended_attributes': {'extended_metadata_type_id': '21', 'attribute_map': {
+                'keywords': 'Type 1 diabetes; Pancreas',
+                'data_license': {'License': 'CC BY 4.0', 'License URL': 'https://creativecommons.org/licenses/by/4.0/'},
+                'authors': [{'Name': 'Ben', 'Surname': 'Giepmans', 'ORCID': 'https://orcid.org/0000-0001-5105-5915'},
+                            {'Name': 'Pascal', 'Surname': 'de Boer', 'Affiliation': 'UMCG'}],
+                'publications': [{'Title': 'Large-scale EM database', 'Authors': 'de Boer P et al.',
+                                  'DOI': '10.1038/s41597-020-0461-x', 'Year': 2020}],
+                'funding': [{'Agency': 'JDRF', 'Grant ID': '5-SRA-2018-557-Q-R'}]}}},
+            'relationships': {'assays': {'data': [{'id': '46', 'type': 'assays'}]}}},
+        '/assays/46': {'id': '46', 'type': 'assays', 'attributes': {
+            'title': 'EM tiles',
+            'extended_attributes': {'extended_metadata_type_id': '20', 'attribute_map': {
+                'protocol': 'Fixed and embedded in Epon.',
+                'imaging': {'Imaging Instrument': 'Zeiss Supra 55', 'Imaging method': 'STEM',
+                            'Imaging method ID': 'FBbi_00000380', 'Image acquisition parameters': '28 kV'},
+                'number_of_pixels_x_y': None, 'number_of_z_stacks': None, 'number_of_channels': 3,
+                'number_of_timepoints': None}}},
+            'relationships': {'organisms': {'data': [{'id': '1', 'type': 'organisms'}]},
+                              'samples': {'data': [{'id': '56', 'type': 'samples'}]},
+                              'projects': {'data': [{'id': '11', 'type': 'projects'}]}}},
+        '/assays/47': {'id': '47', 'type': 'assays', 'attributes': {'title': 'More tiles'},
+                       'relationships': {'projects': {'data': [{'id': '11', 'type': 'projects'}]}}},
+        '/organisms/1': {'id': '1', 'type': 'organisms', 'attributes': {
+            'title': 'Homo sapiens', 'concept_uri': 'http://purl.bioontology.org/ontology/NCBITAXON/9606'}},
+        '/samples/56': {'id': '56', 'type': 'samples', 'attributes': {
+            'title': 'Donor pancreas', 'attribute_map': {'Name': 'Donor pancreas', 'Condition': 'Type 1 diabetes',
+                                                         'Preparation protocol': None}}},
+    }
+
+
+class TestFame:
+    @pytest.fixture()
+    def seek(self, monkeypatch):
+        seek = FakeSeek(fame_records())
+        monkeypatch.setattr('fair_metadata_integration.seek.urlopen', seek.urlopen)
+        return seek
+
+    def test_metadata_entered_in_fame_is_packaged(self, seek, tmp_path):
+        inv = investigation_from_seek(f'{SEEK}/investigations/22')
+        study, assay = inv['studies'][0], inv['studies'][0]['assays'][0]
+        assert [person['name'] for person in study['creators']] == ['Ben Giepmans', 'Pascal de Boer']
+        assert inv['license']['url'] == 'https://creativecommons.org/publicdomain/zero/1.0/'
+        (tmp_path / 'table.csv').write_text('a\n')
+        assay['data'] = [str(tmp_path / 'table.csv')]
+        create_ro_crate(tmp_path, investigation=inv)
+
+        entities = read_entities(tmp_path)
+        assert entities['./']['license'] == {'@id': 'https://creativecommons.org/publicdomain/zero/1.0/'}
+        study_entity, assay_entity = entities['#study-20'], entities['#assay-46']
+        orcid = 'https://orcid.org/0000-0001-5105-5915'
+        assert ids(study_entity['creator']) == [orcid, '#person-Pascal%20de%20Boer']
+        assert entities[orcid]['identifier'] == orcid
+        assert ids(entities['./']['author']) == ids(study_entity['creator'])     # the investigation's, from its study
+        assert entities['#person-Pascal%20de%20Boer']['affiliation'] == {'@id': '#organization-UMCG'}
+        assert study_entity['license'] == {'@id': 'https://creativecommons.org/licenses/by/4.0/'}
+        assert study_entity['keywords'] == 'Type 1 diabetes, Pancreas'
+        assert entities['#grant-5-SRA-2018-557-Q-R']['funder'] == {'@id': '#organization-JDRF'}
+        assert study_entity['citation'] == {'@id': 'https://doi.org/10.1038/s41597-020-0461-x'}
+        assert entities['https://doi.org/10.1038/s41597-020-0461-x']['headline'] == 'Large-scale EM database'
+        # the assay as the ISA RO-Crate profile has it: a process on the samples, executing the protocols
+        assert entities['http://purl.obolibrary.org/obo/FBbi_00000380']['termCode'] == 'FBbi:00000380'
+        assert assay_entity['measurementTechnique'] == {'@id': 'http://purl.obolibrary.org/obo/FBbi_00000380'}
+        process = entities[ids(assay_entity['about'])[0]]
+        assert process['@type'] == 'LabProcess'
+        assert ids(process['executesLabProtocol']) == ['#protocol-46', '#imaging-46']
+        assert entities['#imaging-46']['labEquipment'] == 'Zeiss Supra 55'
+        sample = entities[f'{SEEK}/samples/56']
+        assert ids(process['object']) == [sample['@id']]
+        values = {entities[ref]['name']: entities[ref] for ref in ids(sample['additionalProperty'])}
+        assert values['Condition']['value'] == 'Type 1 diabetes'
+        assert values['Organism']['valueReference'] == 'http://purl.bioontology.org/ontology/NCBITAXON/9606'
+        context = json.loads((tmp_path / 'ro-crate-metadata.json').read_text(encoding='utf-8'))['@context']
+        assert {'Sample', 'LabProcess', 'LabProtocol', 'executesLabProtocol'} <= set(context[1])
+
+    def test_record_file_and_suggestions(self, seek, tmp_path, capsys):
+        from fair_metadata_integration.cli import fmi_main
+        fmi_main(['record', f'{SEEK}/assays/46', str(tmp_path)])
+        record = json.loads((tmp_path / 'fame.json').read_text(encoding='utf-8'))
+        assert record['data']['id'] == '46'
+        fmi_main(['suggest', SEEK, 'pancreas'])
+        assert f'{SEEK}/assays/46\tassays\tEM tiles' in capsys.readouterr().out
+
+    def test_ingest_fills_in_only_empty_fields(self, seek, tmp_path):
+        from fair_metadata_integration import crate_acquisition, ingest_crate
+        store = make_ome_zarr_v3(tmp_path / 'tile.ome.zarr')
+        create_zarr_ro_crate(store, part_of=f'{SEEK}/assays/46', gen_preview=False)
+        values = crate_acquisition(store)
+        assert values['record'] == f'{SEEK}/assays/46' and 'pixels_x_y' in values
+
+        filled = ingest_crate(store, 'secret', dry_run=True)
+        assert 'number_of_channels' not in filled and filled['number_of_pixels_x_y'] == values['pixels_x_y']
+        assert seek.written == []
+        ingest_crate(store, 'secret')
+        method, path, body = seek.written[0]
+        attribute_map = body['attributes']['extended_attributes']['attribute_map']
+        assert (method, path) == ('PATCH', '/assays/46')
+        # entered in FAME: kept
+        assert attribute_map['number_of_channels'] == 3 and attribute_map['imaging']['Imaging Instrument'] == 'Zeiss Supra 55'
+        assert attribute_map['number_of_pixels_x_y'] == values['pixels_x_y']
+        assert body['attributes']['extended_attributes']['extended_metadata_type_id'] == '20'
+
+    def test_link_submission(self, seek):
+        from fair_metadata_integration import link_submission
+        study_url = 'https://www.ebi.ac.uk/biostudies/BioImages/studies/S-BIAD217'
+        assert link_submission(f'{SEEK}/assays/46', 'S-BIAD217', 'secret', license='CC-BY-4.0') == \
+            f'{SEEK}/data_files/99'
+        method, path, body = seek.written[0]
+        assert (method, path) == ('POST', '/data_files')
+        assert body['attributes']['content_blobs'][0]['url'] == study_url
+        assert body['relationships'] == {'projects': {'data': [{'id': '11', 'type': 'projects'}]},
+                                         'assays': {'data': [{'id': '46', 'type': 'assays'}]}}
+        # run again, with one more assay: the same data file, linked to both
+        seek.records['/assays/46']['relationships']['data_files'] = {'data': [{'id': '99', 'type': 'data_files'}]}
+        link_submission([f'{SEEK}/assays/46', f'{SEEK}/assays/47'], 'S-BIAD217', 'secret')
+        method, path, body = seek.written[1]
+        assert (method, path) == ('PATCH', '/data_files/99')
+        assert body['relationships']['assays']['data'] == [{'id': '46', 'type': 'assays'}, {'id': '47', 'type': 'assays'}]
+        link_submission(f'{SEEK}/assays/46', 'S-BIAD217', 'secret')
+        assert len(seek.written) == 2

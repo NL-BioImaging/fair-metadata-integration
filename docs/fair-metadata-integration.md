@@ -118,18 +118,23 @@ person to confirm.
 - **BioImage Archive → SEEK.** The submission links to the SEEK investigation,
   which exists before it.
 - **SEEK → BioImage Archive.** After the accession is assigned, SEEK data files
-  are created as links to the BioImage Archive study (no upload). SEEK records
+  are created as links to the BioImage Archive study (no upload; `fmi
+  link-submission`). SEEK records
   stay editable and its API takes a token, so this is automated.
 - **SEEK ← OME-Zarr crates (②b, interim).** Until SEEK reads ISA RO-Crates
-  natively (in development), a script can read the crates and fill in SEEK
-  fields through the API, as SEEK takes in BioImage Archive metadata now.
+  natively (in development), `fmi ingest` reads a store's crate and fills in
+  the assay's empty acquisition fields through the API, as SEEK takes in
+  BioImage Archive metadata now.
 
 ### The metadata models
 
-- **SEEK** holds the ISA structure; FAME's records may come to follow MIHCSME
-  (see future developments). The standard SEEK model has no fields for
-  acquisition settings (e.g. immersion medium), licence or imaging method: those
-  need extended metadata on the instance, or come from the image files only.
+- **SEEK** holds the ISA structure. The standard SEEK model has no fields for
+  acquisition settings (e.g. immersion medium), licence or imaging method; FAME
+  adds them as extended metadata, in types named after REMBI and MIHCSME: a
+  study's authors, licence, keywords, funding and publications; an assay's
+  protocol, imaging (instrument, method as an FBbi term, parameters) and image
+  dimensions. Packaging reads them where they are there (see future
+  developments for MIHCSME).
 - **The BioImage Archive** describes a study with REMBI, which it derives from
   the submitted crate. REMBI has no investigation layer: that exists only in
   SEEK and in the package crate.
@@ -161,16 +166,16 @@ plan. None of them is certain or scheduled; the plan does not depend on them.
   reads.
 - Whether SEEK can import ISA-JSON or ISA RO-Crate, or only export them, and
   when its native ISA RO-Crate support is ready.
-- Extended metadata on FAME for acquisition settings, licence and imaging
-  method.
 - Whether FAME offers a download of a record's JSON in its web interface.
 - Whether the SEEK instance can snapshot an investigation with a DOI (FAIRDOMHub
   can), to link a fixed version rather than a record that keeps changing.
 
 ## Part 2: packaging a study as one RO-Crate
 
-Status: **implemented** (steps 1–7 of its plan; the RO-Crate validator has not
-been run). What remains is in the [to-do list](#to-do).
+Status: **implemented** (steps 1–7 of its plan, and the [to-do list](#to-do)).
+A package built from FAME's investigation 22 passes the RO-Crate validator
+(0.14) for RO-Crate 1.3 and for the ISA RO-Crate profile, required checks,
+except the one below (see [Checks](#checks)).
 
 ### What a package is
 
@@ -310,6 +315,13 @@ Both are supported; data uploaded with the package is the main case.
 - A warning lists files in the package folder that the crate does not describe
   (e.g. a run's CSV or PNG outputs that were not passed as outputs), rather than
   adding them with a guessed role.
+- The [RO-Crate validator](https://github.com/crs4/rocrate-validator) (0.14),
+  run on a package of FAME's investigation 22: no required check fails for
+  RO-Crate 1.3. For the ISA RO-Crate profile, one fails: the profile is built on
+  RO-Crate 1.1 and expects the crate to declare 1.1, not 1.3. What remains is
+  recommended, and mostly not in FAME: a publisher, contact points, dates,
+  emails and job titles. The validator does not recognise the package as ISA by
+  itself (see open points); it was named (`-p isa-ro-crate`).
 
 ### Plan
 
@@ -335,32 +347,42 @@ asks for.
    as `part_of` is the root's `isPartOf`; a `fame.json` or `seek.json` file
    next to the inputs of a run's or a store's crate (not a package's) is
    packaged in it as it is, about its root.
-2. *Optional*: a command that writes that file from a record's URL (e.g.
-   `fmi fame-link <url> <folder>`), checking the record exists.
+2. ~~*Optional*: a command that writes that file from a record's URL~~ (done:
+   `fmi record <url> <folder>`, which also checks the record exists).
 3. *Outside this repository*: ~~a field for the record's URL in
    biomero-converter~~ (done: in each input's Metadata window, next to its
    licence, and `--isa_record`), passed as `part_of`. The other tools
    (muvis-align, fair-segmentation, bilayers containers) package a `fame.json`
    next to their inputs without changes; a field to give the URL explicitly is
    added only where wanted.
-4. **Package crate copies in SEEK metadata**: `investigation_from_seek` reads
-   what REMBI asks for (descriptions, people, samples, licence), not only the
-   tree, so the crate submitted carries all of it.
-5. **Back-link after submission**: once the package crate is submitted (as it
-   is) and has its accession, SEEK data files are created as links to its
-   BioImage Archive URL, and earlier accessions are listed as related studies.
-6. *Interim*: a script that reads OME-Zarr crates and fills in SEEK fields
-   through the API, until SEEK reads ISA RO-Crates natively (see future
-   developments).
-7. *Optional*: search SEEK (sample ids, names) to suggest a record for data
-   without a record URL, for a person to confirm.
+4. ~~**Package crate copies in SEEK metadata**~~ (done):
+   `investigation_from_seek` reads people, licence, keywords, funding,
+   publications, and an assay's technology, protocol, imaging, organisms and
+   samples, from SEEK's fields and FAME's extended metadata; the package carries
+   them as the ISA RO-Crate profile describes.
+5. ~~**Back-link after submission**~~ (done): `fmi link-submission <accession>
+   <assay>...` creates the SEEK data file linking to the BioImage Archive study,
+   as FAME links published data, attached to the assays; run again, it reuses
+   it. Earlier accessions keep their own data files.
+6. ~~*Interim*: fill in SEEK fields from OME-Zarr crates~~ (done:
+   `fmi ingest <store>`), until SEEK reads ISA RO-Crates natively (see future
+   developments): the assay's empty acquisition fields only.
+7. ~~*Optional*: search SEEK to suggest a record~~ (done: `fmi suggest <seek>
+   <query>`), for a person to confirm.
+
+The writes (5, 6) follow SEEK's API documentation and examples, and are tested
+against a fake SEEK; they have not been run against FAME itself, to keep test
+data out of it.
 
 ### Open points
 
 - **ISA `conformsTo`**: `https://w3id.org/arc/ro-crate/isa/0.1` is inferred from
   the profile's permalink and its sibling profiles (e.g.
   `https://w3id.org/arc/ro-crate/administrative-core/0.1`); no page states the
-  value to declare. To confirm from a crate that declares it.
+  value to declare. The RO-Crate validator (0.14) knows the profile as
+  `https://github.com/nfdi4plants/isa-ro-crate-profile` (built on RO-Crate 1.1)
+  and does not recognise a package as ISA from the inferred value. To settle
+  with the profile's authors before declaring another.
 - **RO-Crate 1.3 with a profile built on 1.2**: 1.3 is a minor release on top of
   1.2; a tool that insists on 1.2 would object.
 - **BioImage Archive**: how it reads a submitted RO-Crate (see "To check" in
