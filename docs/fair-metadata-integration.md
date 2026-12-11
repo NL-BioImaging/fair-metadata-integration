@@ -385,8 +385,6 @@ data out of it.
 
 - **BioImage Archive**: how it reads a submitted RO-Crate (see "To check" in
   part 1).
-- **fair-segmentation**: check whether its current runs pass every output (an
-  earlier run left its measurements CSV and a PNG undescribed).
 
 ### RO-Crate 2
 
