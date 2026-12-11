@@ -135,9 +135,9 @@ def add_details(crate, entity, item, name):
     - 'imaging': a mapping of the 'method' and 'method_id' (e.g. FBbi_00000380), its measurementTechnique, and of
       the 'instrument' and 'parameters'.
     - 'protocol' (how the samples were prepared, as text), 'imaging', 'samples' (mappings of a 'url', 'name' and
-      'properties') and 'organisms' (mappings of a 'name' and optionally 'url'): what it is about, a LabProcess
-      that executes the preparation and imaging LabProtocols on the samples, the organisms being a characteristic
-      of each (or, without samples, of a source).
+      'properties') and 'organisms' (mappings of a 'name' and optionally 'url'): a LabProcess it mentions (as the
+      profile prefers to about), that executes the preparation and imaging LabProtocols on the samples, the
+      organisms being a characteristic of each (or, without samples, of a source).
     """
     from .metadata_integration import add_license_entity
     for person in item.get('creators') or ():
@@ -180,7 +180,7 @@ def add_details(crate, entity, item, name):
             process.append_to('object', sample)
         for protocol in protocols:
             process.append_to('executesLabProtocol', protocol)
-        entity.append_to('about', process)
+        entity.append_to('mentions', process)
 
 
 def add_person(crate, person):

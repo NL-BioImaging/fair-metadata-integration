@@ -173,9 +173,8 @@ plan. None of them is certain or scheduled; the plan does not depend on them.
 ## Part 2: packaging a study as one RO-Crate
 
 Status: **implemented** (steps 1–7 of its plan, and the [to-do list](#to-do)).
-A package built from FAME's investigation 22 passes the RO-Crate validator
-(0.14) for RO-Crate 1.3 and for the ISA RO-Crate profile, required checks,
-except the one below (see [Checks](#checks)).
+A package built from FAME's investigation 22 passes the RO-Crate validator's
+(0.14) required checks for RO-Crate 1.3 (see [Checks](#checks)).
 
 ### What a package is
 
@@ -185,17 +184,19 @@ and results of a study, with one RO-Crate describing all of it in ISA terms
 built last, when the SEEK records, the conversions and the runs already exist,
 so it can link to all of them and nothing has to be known in advance.
 
-### Reference information (checked 2026-12-10)
+### Reference information (checked 2026-12-10; ISA profile 2026-12-11)
 
 | What | Latest | Source |
 |---|---|---|
 | RO-Crate | **1.3** (Recommendation, published 2026-06-22); RO-Crate 2 is community work without a published version | <https://www.researchobject.org/ro-crate/specification> |
 | Process Run Crate / Workflow Run Crate | **0.6** | <https://w3id.org/ro/wfrun/process/>, <https://w3id.org/ro/wfrun/workflow/> |
-| ISA RO-Crate profile | **0.1**, permalink `https://w3id.org/arc/ro-crate/isa/0.1`; built on RO-Crate 1.2 | <https://nfdi4plants.github.io/arc-ro-crate-profile/profiles/isa/> |
+| ISA RO-Crate profile | **0.1** (published 2026-11-25), permalink `https://w3id.org/arc/ro-crate/isa/0.1`, also the `@id` of its profile crate; extends RO-Crate 1.2 | <https://nfdi4plants.github.io/arc-ro-crate-profile/profiles/isa/> |
 | `rocrate` (ro-crate-py) | **0.17.0**; its default RO-Crate version is 1.3. This package's tests pass with it | <https://pypi.org/project/rocrate/> |
 
 The older ISA RO-Crate profile repository (`nfdi4plants/isa-ro-crate-profile`,
-`1.0.0-draft.1`) has been superseded by the ARC RO-Crate profiles above. An ARC
+`1.0.0-draft.1`, no permalink) has been superseded by the ARC RO-Crate profiles
+above; the RO-Crate validator (0.14) still checks against it (see
+[Checks](#checks)). An ARC
 exported by ARCtrl (DataPLANT) follows the same structure, but declares RO-Crate
 1.2, no ISA `conformsTo` and no license, and its runs use Run Crate 0.5: it is
 an example, not the reference. Where the profile and an example disagree or are
@@ -213,7 +214,8 @@ What the ISA profile requires:
 - **Assay**: a `Dataset`, `additionalType` `Assay`; `@id` as for a study.
   MUST: `identifier`. SHOULD: `name`, `description`, `hasPart` (files),
   `measurementMethod`, `measurementTechnique`.
-- Processes are referenced from a study or assay with `mentions`.
+- Processes are referenced from a study or assay with `mentions` (since
+  2026-11-30; `about` is still allowed for backwards compatibility).
 - Not covered by the profile: nested crates, links to external records.
 
 What RO-Crate 1.3 says about nested crates ("Referencing other RO-Crates"): the
@@ -306,7 +308,11 @@ Both are supported; data uploaded with the package is the main case.
 
 - RO-Crate **1.3** (from `rocrate`), with `rocrate>=0.17`.
 - Root `conformsTo`: ISA profile `https://w3id.org/arc/ro-crate/isa/0.1` (with
-  the Run Crate profiles when there is a run).
+  the Run Crate profiles when there is a run). The profile extends RO-Crate 1.2
+  but does not require crates to declare 1.2; RO-Crate 1.3 changes nothing it
+  relies on (its one notable change is the Bioschemas namespace of four workflow
+  terms in RO-Crate's context; the ISA terms, e.g. `LabProcess`, are defined in
+  the crate's own context, with the URIs the profile's example uses).
 - License: as now, CC BY 4.0 by default (the ISA profile's default is "ALL RIGHTS
   RESERVED BY THE AUTHORS"); a package should set it explicitly.
 
@@ -317,11 +323,12 @@ Both are supported; data uploaded with the package is the main case.
   adding them with a guessed role.
 - The [RO-Crate validator](https://github.com/crs4/rocrate-validator) (0.14),
   run on a package of FAME's investigation 22: no required check fails for
-  RO-Crate 1.3. For the ISA RO-Crate profile, one fails: the profile is built on
-  RO-Crate 1.1 and expects the crate to declare 1.1, not 1.3. What remains is
-  recommended, and mostly not in FAME: a publisher, contact points, dates,
-  emails and job titles. The validator does not recognise the package as ISA by
-  itself (see open points); it was named (`-p isa-ro-crate`).
+  RO-Crate 1.3. What remains is recommended, and mostly not in FAME: a
+  publisher, contact points, dates, emails and job titles. Its ISA profile is
+  the superseded `1.0.0-draft.1` (built on RO-Crate 1.1, identified by its
+  repository's URL), not the ARC ISA profile packages declare: it does not
+  recognise them as ISA, and named (`-p isa-ro-crate`) it fails only its
+  RO-Crate 1.1 version check. The ARC ISA profile has no validator yet.
 
 ### Plan
 
@@ -376,15 +383,6 @@ data out of it.
 
 ### Open points
 
-- **ISA `conformsTo`**: `https://w3id.org/arc/ro-crate/isa/0.1` is inferred from
-  the profile's permalink and its sibling profiles (e.g.
-  `https://w3id.org/arc/ro-crate/administrative-core/0.1`); no page states the
-  value to declare. The RO-Crate validator (0.14) knows the profile as
-  `https://github.com/nfdi4plants/isa-ro-crate-profile` (built on RO-Crate 1.1)
-  and does not recognise a package as ISA from the inferred value. To settle
-  with the profile's authors before declaring another.
-- **RO-Crate 1.3 with a profile built on 1.2**: 1.3 is a minor release on top of
-  1.2; a tool that insists on 1.2 would object.
 - **BioImage Archive**: how it reads a submitted RO-Crate (see "To check" in
   part 1).
 - **fair-segmentation**: check whether its current runs pass every output (an
@@ -399,7 +397,7 @@ work a move would be cannot be judged yet. This package is placed to follow it:
   context and the metadata descriptor's `conformsTo`): a `rocrate` release for
   RO-Crate 2 brings most of the move.
 - The versions this package sets itself are constants: the Run Crate profiles
-  (`RUN_CRATE_VERSION`), and the ISA profile once added.
+  (`RUN_CRATE_VERSION`) and the ISA profile (`ISA_PROFILE_VERSION`).
 - Entities are made through `rocrate`, not written as JSON, so a change in
   serialisation stays in `rocrate`.
 
