@@ -21,7 +21,7 @@ package RO-Crate.
 - **One manual entry point**: currently FAME (SEEK). Whatever a person types goes
   in there; everything else is taken from the image files, from the workflow
   runs, or from FAME through its API. The entry point may later move (see
-  [Future developments](#future-developments-tentative)); nothing downstream
+  [Future developments](#future-developments)); nothing downstream
   would change.
 - **One persistent record**: the SEEK record is kept throughout the life of the
   data. Its data files point to the data once published: the BioImage Archive
@@ -120,16 +120,16 @@ person to confirm.
 ### The metadata models
 
 - **SEEK** holds the ISA structure; FAME's records may come to follow MIHCSME
-  (see future developments, tentative). The standard SEEK model has no fields for acquisition settings (e.g.
-  immersion medium), licence or imaging method: those need extended metadata
-  on the instance, or come from the image files only.
+  (see future developments). The standard SEEK model has no fields for
+  acquisition settings (e.g. immersion medium), licence or imaging method: those
+  need extended metadata on the instance, or come from the image files only.
 - **The BioImage Archive** takes REMBI, which has no investigation layer: that
   exists only in SEEK and in the package crate.
 
 The SEEK records of the current examples were filled in after their BioImage
 Archive submission, so they do not show the order described here.
 
-### Future developments (tentative)
+### Future developments
 
 Possible developments outside this repository, which would change parts of the
 plan. None of them is certain or scheduled; the plan does not depend on them.
@@ -343,11 +343,10 @@ package crate.
 6. **REMBI submission builder**: the package crate to a BioImage Archive
    submission, then SEEK data files created as links to its BioImage Archive
    URL, and earlier accessions listed as related studies. Could shrink if the
-   BioImage Archive comes to read RO-Crates itself (see future developments,
-   tentative).
+   BioImage Archive comes to read RO-Crates itself (see future developments).
 7. *Interim*: a script that reads OME-Zarr crates and fills in SEEK fields
    through the API, until SEEK reads ISA RO-Crates natively (see future
-   developments, tentative).
+   developments).
 8. *Optional*: search SEEK (sample ids, names) to suggest a record for data
    without a record URL, for a person to confirm.
 
