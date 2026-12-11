@@ -345,3 +345,61 @@ def test_find_metadata_value_prefers_context():
     assert find_metadata_value(TIFF_METADATA, ['manufacturer', 'make'], ['microscope', '']) == 'FEI'
     # keys differing only in case, spaces or separators
     assert find_metadata_value({'Microscope Info': {'Serial_Number': 7}}, ['serialnumber'], ['microscope']) == 7
+
+
+# a SEEK record as SEEK's JSON:API serves it (shortened from https://seek.famenl.org/assays/46)
+SEEK_ASSAY = {'data': {'id': '46', 'type': 'assays',
+                       'attributes': {'title': 'EM tiles', 'description': 'Tiles of a pancreas section'},
+                       'links': {'self': '/assays/46'},
+                       'meta': {'base_url': 'https://seek.famenl.org', 'api_version': '0.3'}},
+              'jsonapi': {'version': '1.0'}}
+ASSAY_URL = 'https://seek.famenl.org/assays/46'
+
+
+class TestRecordNextToSources:
+    def convert(self, tmp_path, record_file=None, content=None, source_is_folder=False, **kwargs):
+        source = tmp_path / 'acquisition' / ('scan' if source_is_folder else 'scan.tiff')
+        if source_is_folder:
+            source.mkdir(parents=True)
+            (source / 'tile.tiff').write_bytes(b'II*\x00')
+        else:
+            source.parent.mkdir()
+            source.write_bytes(b'II*\x00')
+        if record_file:
+            folder = source if source_is_folder else source.parent
+            (folder / record_file).write_text(json.dumps(content), encoding='utf-8')
+        store = make_ome_zarr_v3(tmp_path / 'scan.ome.zarr')
+        create_zarr_ro_crate(store, source_paths=[source], gen_preview=False, **kwargs)
+        return read_entities(store)
+
+    def test_seek_record_as_served(self, tmp_path):
+        entities = self.convert(tmp_path, 'fame.json', SEEK_ASSAY)
+        assert entities['./']['isPartOf'] == {'@id': ASSAY_URL}
+        assert entities[ASSAY_URL]['name'] == 'EM tiles'
+
+    def test_url_only(self, tmp_path):
+        entities = self.convert(tmp_path, 'seek.json', {'url': ASSAY_URL})
+        assert entities['./']['isPartOf'] == {'@id': ASSAY_URL}
+
+    def test_in_a_source_folder(self, tmp_path):
+        entities = self.convert(tmp_path, 'fame.json', ASSAY_URL, source_is_folder=True)
+        assert entities['./']['isPartOf'] == {'@id': ASSAY_URL}
+
+    def test_none(self, tmp_path):
+        assert 'isPartOf' not in self.convert(tmp_path)['./']
+
+    def test_given_record_wins(self, tmp_path):
+        other = 'https://seek.famenl.org/assays/47'
+        with pytest.warns(UserWarning, match='differs'):
+            entities = self.convert(tmp_path, 'fame.json', SEEK_ASSAY, part_of=other)
+        assert entities['./']['isPartOf'] == {'@id': other}
+
+    def test_given_record_the_same_does_not_warn(self, tmp_path, recwarn):
+        entities = self.convert(tmp_path, 'fame.json', SEEK_ASSAY, part_of=ASSAY_URL)
+        assert entities['./']['isPartOf'] == {'@id': ASSAY_URL}
+        assert not [warning for warning in recwarn if 'differs' in str(warning.message)]
+
+    def test_broken_file_warns(self, tmp_path):
+        with pytest.warns(UserWarning, match='could not be read'):
+            entities = self.convert(tmp_path, 'fame.json', {'data': {'id': '46'}})
+        assert 'isPartOf' not in entities['./']

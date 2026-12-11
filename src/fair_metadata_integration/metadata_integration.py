@@ -17,6 +17,7 @@ from .isa import (RO_CRATE_PROFILE, add_investigation, add_part_of, check_invest
 from .licenses import COMMON_LICENSES, DEFAULT_LICENSE
 from .preview import CratePreview, zarr_attributes
 from .provenance import add_acquisition, add_action_times, add_derivation, add_measurements, add_software
+from .seek import record_from_folder
 
 # Workflow Run Crate: the crate also describes a run of the workflow, with its parameter values.
 # 0.6 is the version built on RO-Crate 1.3; 0.5 is built on 1.1
@@ -129,7 +130,12 @@ def create_zarr_ro_crate(store_path, metadata_paths=(), metadata_conforms_to=Non
     'name', 'url' and 'version'), 'start_time' and 'end_time'; *measurements* map the names
     of values measured on it to a value, or to a mapping of its 'value', 'description' and 'unit'.
 
-    *part_of* and *investigation* are as for :func:`create_ro_crate`: with *investigation*,
+    *part_of* is as for :func:`create_ro_crate`. Without it, the record the sources belong to is
+    looked up next to them: a fame.json or seek.json file in a source's folder, which names the
+    record (e.g. a SEEK assay) by its URL (see :func:`record_from_folder`). A *part_of* given
+    wins over such a file, with a warning when they differ.
+
+    *investigation* is as for :func:`create_ro_crate`: with *investigation*,
     the store's crate is also the package of a single conversion, an ISA investigation in a
     flat folder. Its root is the store, so an assay need not list data: one that lists none
     mentions how the store was made (its acquisition and derivation).
@@ -139,6 +145,7 @@ def create_zarr_ro_crate(store_path, metadata_paths=(), metadata_conforms_to=Non
     outside = [str(path) for path in metadata_paths if relative_path_inside(path, store_path) is None]
     if outside:
         raise ValueError(f'Metadata files must be in the store {store_path}: {", ".join(outside)}')
+    part_of = choose_part_of(part_of, records_of_sources(source_paths))
     investigation = investigation or {}
     if description is None and not investigation.get('description'):
         has_labels = os.path.isdir(os.path.join(store_path, 'labels'))
@@ -173,6 +180,35 @@ def create_zarr_ro_crate(store_path, metadata_paths=(), metadata_conforms_to=Non
     use_single_values(crate)
     crate.write(store_path)
     return crate
+
+
+def records_of_sources(source_paths):
+    """The records (as for *part_of*) named by a file next to the local source paths, each once; a broken file is
+    warned about and left out."""
+    records = {}
+    for item in source_paths:
+        if not isinstance(item, (str, os.PathLike)) or urlsplit(os.fspath(item)).scheme in ('http', 'https'):
+            continue
+        try:
+            found = record_from_folder(item)
+        except (OSError, ValueError) as error:
+            warnings.warn(f'The record of source {item} could not be read: {error}')
+            continue
+        for record in found if isinstance(found, list) else [found] if found else []:
+            records.setdefault(record['url'], record)
+    return list(records.values())
+
+
+def choose_part_of(part_of, found):
+    """*part_of* if given (warning when the records found next to the sources differ), else the records found."""
+    if not part_of:
+        return found or None
+    given = {record if not isinstance(record, Mapping) else record.get('url')
+             for record in (part_of if isinstance(part_of, (list, tuple)) else [part_of])}
+    if found and {record['url'] for record in found} != {str(url) for url in given}:
+        warnings.warn(f'The record given ({", ".join(sorted(map(str, given)))}) differs from the one next to the '
+                      f'sources ({", ".join(record["url"] for record in found)}): the one given is used')
+    return part_of
 
 
 def build_ro_crate(dest_path, workflow_schema_filename=None, input_paths=(), output_paths=(), metadata_paths=(),

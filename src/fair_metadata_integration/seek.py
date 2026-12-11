@@ -1,9 +1,14 @@
-"""An ISA investigation from its records in FAIRDOM SEEK, read through SEEK's JSON:API."""
+"""Records in FAIRDOM SEEK: an ISA investigation read through SEEK's JSON:API, and the record a source's data belongs
+to, from a file next to the data."""
 import json
-from urllib.parse import urlsplit
+import os
+from collections.abc import Mapping
+from urllib.parse import urljoin, urlsplit
 from urllib.request import Request, urlopen
 
 JSON_API = 'application/vnd.api+json'
+# the file next to the source data that names the SEEK record the data belongs to, e.g. from the FAME instance
+RECORD_FILE_NAMES = ('fame.json', 'seek.json')
 
 
 def investigation_from_seek(url, token=None, timeout=30):
@@ -55,3 +60,57 @@ def record_mapping(base, record):
     if attributes.get('description'):
         mapping['description'] = attributes['description']
     return mapping
+
+
+def record_from_folder(path, names=RECORD_FILE_NAMES):
+    """The SEEK record (e.g. an assay) the data at *path* belongs to, as a mapping of its 'url' and 'name', from a
+    JSON file in its folder; None if there is none.
+
+    The file (the first of *names* found) is looked for in the folder *path* is in and, when *path* is a folder,
+    in *path* itself first. It holds either the record as SEEK's JSON:API serves it, e.g.
+
+        curl -H "Accept: application/vnd.api+json" https://seek.famenl.org/assays/46 > fame.json
+
+    or a mapping of its 'url' and optionally 'name' and 'description', or only its URL as a JSON string; or a list of
+    those, for data that belongs to several records (then a list is returned).
+    """
+    path = os.fspath(path)
+    folders = ([path] if os.path.isdir(path) else []) + [os.path.dirname(os.path.abspath(path))]
+    for folder in folders:
+        for name in names:
+            file_path = os.path.join(folder, name)
+            if os.path.isfile(file_path):
+                try:
+                    with open(file_path, encoding='utf-8') as file:
+                        return read_record_reference(json.load(file))
+                except ValueError as error:
+                    raise ValueError(f'{file_path}: {error}') from None
+    return None
+
+
+def read_record_reference(content):
+    """A record's 'url' and 'name' (and 'description', if given) from a SEEK JSON:API document, a mapping of its
+    'url', or its URL; a list of those from a list."""
+    if isinstance(content, list):
+        return [read_record_reference(item) for item in content]
+    if isinstance(content, str):
+        return {'url': content}
+    if isinstance(content, Mapping) and 'data' in content:
+        data = content['data']
+        if isinstance(data, list):
+            return [read_record_reference({'data': item}) for item in data]
+        # SEEK gives the record's own link as a path, and its server in the record's meta
+        link = ((data.get('links') or {}).get('self')) or ''
+        base = (data.get('meta') or {}).get('base_url') or (content.get('meta') or {}).get('base_url')
+        if not urlsplit(link).scheme:
+            if not (link and base):
+                raise ValueError('a SEEK record without its own link and base_url')
+            link = urljoin(base.rstrip('/') + '/', link.lstrip('/'))
+        record = {'url': link}
+        title = (data.get('attributes') or {}).get('title')
+        if title:
+            record['name'] = title
+        return record
+    if isinstance(content, Mapping) and content.get('url'):
+        return {key: str(content[key]) for key in ('url', 'name', 'description') if content.get(key)}
+    raise ValueError("no record: expected a SEEK JSON:API document, a mapping of its 'url', or its URL")
