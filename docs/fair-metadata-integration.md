@@ -325,9 +325,10 @@ Towards the goal in part 1: one manual entry point
 (FAME), and a BioImage Archive submission with full REMBI built from the
 package crate.
 
-1. ~~**The SEEK record of the data at conversion**~~ (done):
-   `create_zarr_ro_crate` looks for a `fame.json` or `seek.json` file in the
-   folder of each source, and takes the record it names as `part_of`: the
+1. ~~**The SEEK record of the data at conversion**~~ (done): every crate
+   (a run's and a store's, not a package's) looks for a `fame.json` or
+   `seek.json` file in the folder of each input, and takes the record it names
+   as `part_of`: the
    record as SEEK's JSON:API serves it, or `{"url": ...}`. A `part_of` given
    wins over the file, with a warning when they differ. `record_from_folder()`
    reads the file on its own.
@@ -335,8 +336,10 @@ package crate.
    `fmi fame-link <url> <folder>`), checking the record exists.
 3. *Outside this repository*: ~~a field for the record's URL in
    biomero-converter~~ (done: in each input's Metadata window, next to its
-   licence, and `--isa_record`), passed as `part_of`; the other converters
-   still to do.
+   licence, and `--isa_record`), passed as `part_of`. The other tools
+   (muvis-align, fair-segmentation, bilayers containers) get the record from a
+   `fame.json` next to their inputs without changes; a field to give it
+   explicitly is added only where wanted.
 4. **Package crate copies in SEEK metadata**: `investigation_from_seek` reads
    what the REMBI submission needs (descriptions, people, samples, licence), not
    only the tree, so the submission is built from the package crate alone.

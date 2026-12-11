@@ -890,3 +890,60 @@ if __name__ == "__main__":
     import tempfile
 
     make_example_crate(Path(sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp(prefix="fair-metadata-crate-")))
+
+
+ASSAY = 'https://seek.famenl.org/assays/46'
+
+
+def root_part_of(crate_path):
+    graph = {entity['@id']: entity for entity in
+             json.loads((Path(crate_path) / 'ro-crate-metadata.json').read_text(encoding='utf-8'))['@graph']}
+    return graph['./'].get('isPartOf')
+
+
+class TestRecordNextToInputs:
+    """A run's crate, like a store's, is part of the record named by a fame.json or seek.json next to its inputs."""
+
+    def run(self, tmp_path, inputs=None, **kwargs):
+        input_zarr, output_zarr = make_ome_zarr_dirs(tmp_path)
+        dest = tmp_path / 'crate'
+        create_ro_crate(str(dest), str(make_bilayers_config(tmp_path)), inputs or [str(input_zarr)],
+                        [str(output_zarr)], **kwargs)
+        return dest
+
+    def test_run_crate(self, tmp_path):
+        (tmp_path / 'fame.json').write_text(json.dumps({'url': ASSAY}))
+        assert root_part_of(self.run(tmp_path)) == {'@id': ASSAY}
+
+    def test_inputs_in_a_group(self, tmp_path):
+        tiles = tmp_path / 'tiles'
+        tiles.mkdir()
+        (tiles / 'seek.json').write_text(json.dumps(ASSAY))
+        paths = []
+        for index in range(3):
+            paths.append(tiles / f'tile{index}.tiff')
+            paths[-1].write_bytes(b'II*\x00')
+        dest = self.run(tmp_path, inputs=[{'name': 'Tiles', 'paths': paths}])
+        assert root_part_of(dest) == {'@id': ASSAY}
+
+    def test_given_record_wins(self, tmp_path):
+        (tmp_path / 'fame.json').write_text(json.dumps({'url': ASSAY}))
+        other = 'https://seek.famenl.org/assays/47'
+        with pytest.warns(UserWarning, match='differs'):
+            assert root_part_of(self.run(tmp_path, part_of=other)) == {'@id': other}
+
+    def test_lookup_can_be_switched_off(self, tmp_path):
+        (tmp_path / 'fame.json').write_text(json.dumps({'url': ASSAY}))
+        assert root_part_of(self.run(tmp_path, find_record=False)) is None
+
+    def test_no_record(self, tmp_path):
+        assert root_part_of(self.run(tmp_path)) is None
+
+    def test_package_is_not_looked_up_for(self, tmp_path):
+        # a package's records are its investigation's
+        (tmp_path / 'fame.json').write_text(json.dumps({'url': ASSAY}))
+        table = tmp_path / 'table.csv'
+        table.write_text('a\n1\n')
+        create_ro_crate(str(tmp_path), input_paths=[str(table)], investigation={
+            'identifier': 'study', 'name': 'Study', 'description': 'A study'})
+        assert root_part_of(tmp_path) is None
