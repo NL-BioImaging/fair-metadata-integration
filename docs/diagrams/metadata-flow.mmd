@@ -27,14 +27,14 @@ flowchart LR
         P1 ~~~ P2 ~~~ P3
     end
 
-    BIA[("<b>④ BioImage Archive</b><br/><i>REMBI study</i>")]
+    BIA[("<b>④ BioImage Archive</b><br/><i>study, its REMBI derived<br/>from the crate</i>")]
 
     ISA -- "link to its record" --> ACQ
     ACQ -- "processed" --> WF
     ISA -- "copied in" --> PKG
     ACQ -- "included" --> PKG
     WF -- "included" --> PKG
-    PKG -- "REMBI submission" --> BIA
+    PKG -- "submitted as it is" --> BIA
     ISA -. "⑤ archive link,<br/>added to FAME" .- BIA
     ISA -. "②b interim ingest<br/>from the crates" .- ACQ
 
