@@ -70,7 +70,8 @@ def parse_fmi_args(args=None):
     ingest = commands.add_parser('ingest', help="fill in a SEEK assay's empty acquisition fields from a store's "
                                                 'crate (interim, until SEEK reads ISA RO-Crates)')
     ingest.add_argument('store', help='the OME-Zarr store, with its crate')
-    ingest.add_argument('--record', help='the assay (default: the record the crate is part of)')
+    ingest.add_argument('--record', help='the assay (default: the record the crate is part of, or the one its '
+                                         'record file names)')
     ingest.add_argument('--dry-run', action='store_true', help='show what would be filled in, write nothing')
     ingest.add_argument('--token', **token)
     link = commands.add_parser('link-submission', help='link SEEK assays to the BioImage Archive study holding '

@@ -151,6 +151,15 @@ class TestSingleRun:
         create_ro_crate(tmp_path, investigation=investigation(store))
         assert read_entities(store)['./']['isPartOf'] == {'@id': f'{SEEK}/assays/46'}
 
+    def test_data_in_a_nested_crate_stamps_that_crate(self, tmp_path):
+        store = store_with_crate(tmp_path / 'tile.ome.zarr')
+        labels = store / 'labels' / 'mito'
+        labels.mkdir(parents=True)
+        (labels / 'zarr.json').write_text('{}')
+        create_ro_crate(tmp_path, investigation=investigation(labels))
+
+        assert read_entities(store)['./']['isPartOf'] == {'@id': f'{SEEK}/assays/46'}
+
 
 class TestSeveralRuns:
     def test_runs_and_a_store_as_nested_crates(self, tmp_path):
@@ -179,6 +188,28 @@ class TestSeveralRuns:
         assert '<h2>Studies and assays</h2>' in page
         assert page.count('its crate</a>') == 3
         assert 'href="run-1/ro-crate-preview.html"' in page
+
+    def test_a_store_in_a_run_is_stamped_too(self, tmp_path):
+        # as fair-segmentation writes a run: its folder is its crate, with the store it wrote nested in it
+        package = tmp_path / 'package'
+        run = package / 'run-1'
+        store = store_with_crate(run / 'tile.ome.zarr')
+        labels = store / 'labels' / 'mito'
+        labels.mkdir(parents=True)
+        (labels / 'zarr.json').write_text('{}')
+        create_ro_crate(run, make_bilayers_config(tmp_path), output_paths=[labels])
+        create_ro_crate(package, investigation=investigation(run))
+
+        # the package lists the run; the run lists the store
+        assert ids(read_entities(package)['#assay-em-tiles']['hasPart']) == ['run-1/']
+        assert 'tile.ome.zarr/' in ids(read_entities(run)['./']['hasPart'])
+        # each is part of the assay's record itself, so the store still says so without the run
+        for crate in (run, store):
+            assert read_entities(crate)['./']['isPartOf'] == {'@id': f'{SEEK}/assays/46'}
+        assert f'{SEEK}/assays/46' in (store / 'ro-crate-preview.html').read_text(encoding='utf-8')
+        # packaging again adds nothing
+        create_ro_crate(package, investigation=investigation(run))
+        assert read_entities(store)['./']['isPartOf'] == {'@id': f'{SEEK}/assays/46'}
 
 
 class TestConversionPackage:
@@ -428,6 +459,25 @@ class TestFame:
         assert attribute_map['number_of_channels'] == 3 and attribute_map['imaging']['Imaging Instrument'] == 'Zeiss Supra 55'
         assert attribute_map['number_of_pixels_x_y'] == values['pixels_x_y']
         assert body['attributes']['extended_attributes']['extended_metadata_type_id'] == '20'
+
+    def test_ingest_takes_the_record_from_the_packaged_record_file(self, seek, tmp_path):
+        from fair_metadata_integration import crate_acquisition, ingest_crate
+        source = tmp_path / 'acquisition' / 'tile.tif'
+        source.parent.mkdir()
+        source.write_bytes(b'II*\x00')
+        (source.parent / 'fame.json').write_text(json.dumps({'url': f'{SEEK}/assays/46'}))
+        store = make_ome_zarr_v3(tmp_path / 'tile.ome.zarr')
+        create_zarr_ro_crate(store, source_paths=[source], gen_preview=False)
+        assert 'isPartOf' not in read_entities(store)['./']
+        assert crate_acquisition(store)['record'] == f'{SEEK}/assays/46'
+        assert ingest_crate(store, 'secret', dry_run=True)
+
+        # without either, a record has to be given
+        bare = make_ome_zarr_v3(tmp_path / 'bare.ome.zarr')
+        create_zarr_ro_crate(bare, gen_preview=False)
+        assert 'record' not in crate_acquisition(bare)
+        with pytest.raises(ValueError, match='none was given'):
+            ingest_crate(bare, 'secret')
 
     def test_link_submission(self, seek):
         from fair_metadata_integration import link_submission
