@@ -112,6 +112,7 @@ format, the OME-NGFF version it conforms to — `ome_version`, or else the one t
 store states (a warning if they differ, or if neither is known) — and a
 `description`, by default "OME-Zarr image", or "OME-Zarr image with labels".
 The metadata files must be in the store; they are `about` the store.
+`get_ome_zarr_version(path)` gives the version a store states.
 
 Where the store came from, as the Process Run Crate profile models it:
 
@@ -135,9 +136,12 @@ create_zarr_ro_crate(
 - `acquisition_metadata` — metadata of (some of) the sources, as `dict`s: an
   `Image acquisition` `CreateAction` (`#acquisition`) with the sources as
   `result`, an `IndividualProduct` instrument from the manufacturer, model and
-  serial number found in it (preferring fields under an instrument, microscope
-  or device), and the earliest and latest acquisition date as start and end time.
-  Keys are matched ignoring case and separators (`SerialNumber`, `serial_number`).
+  serial number found in it (preferring fields under an instrument, microscope,
+  device or system; the same instrument has the same id in every crate), and the
+  earliest and latest acquisition time (an `AcquisitionDate`, `DateTimeOriginal`
+  or `DateTime`, a TIFF `DateTime` made ISO 8601) as start and end time. Keys are
+  matched ignoring case and separators (`SerialNumber`, `serial_number`).
+  Without sources, the store itself is the acquisition's `result`.
 - `derivation` — how the store was made: a `CreateAction` (`#derivation`) with
   the sources as `object`, the store as `result` and the software as
   `instrument`; its end time is the store's `datePublished`.
@@ -197,6 +201,20 @@ create_ro_crate("package", investigation=investigation,
   it as the ISA RO-Crate profile describes: creators, grants, citations, and an
   assay that `mentions` a `LabProcess` executing its protocols on its samples.
   `details=False` reads only the tree.
+- **Metadata of an investigation given by hand**: the investigation, a study or
+  an assay takes the keys `investigation_from_seek` fills in, where given:
+  `creators` (mappings of a `name`, and optionally `given_name`, `family_name`,
+  `orcid` and `affiliation`), `license`, `keywords`, `funding` (an `agency` and
+  optionally a `grant`), `publications` (a `title`, and optionally `authors`,
+  `doi`, `pubmed` and `year`), `technology` (a `name` and optionally `url`),
+  `imaging` (`method`, `method_id` such as `FBbi_00000380`, `instrument`,
+  `parameters`), `protocol` (text), `samples` (a `url`, `name` and
+  `properties`) and `organisms` (a `name` and optionally `url`). An
+  investigation without creators takes its studies'; its creators are also its
+  `author`. Publications with a DOI or PubMed id are cited, others mentioned;
+  organisms without samples become source samples. The investigation's licence
+  is the crate's, unless `license` is given. The preview lists the studies and
+  assays.
 - `part_of` (a URL, a `dict` of its `url` and optionally `name` and
   `description`, or a list) gives any crate an `isPartOf`.
 - **The ISA record the data belongs to**: a record given as `part_of` (its URL)
@@ -215,6 +233,7 @@ create_ro_crate("package", investigation=investigation,
 
   Both can be given. `find_record=False` leaves the file out; a package (with
   `investigation`) gets none, as its records are the investigation's.
+  The names looked for are `RECORD_FILE_NAMES`.
   `find_record_file(path)` finds the file, and `record_from_folder(path)` reads
   a record's URL and name from it, for tools that want them (from the record as
   SEEK serves it, a mapping of its `url`, its bare URL, or a list of those).
@@ -259,8 +278,10 @@ create_ro_crate("crate", config_path, ["data/input.tif"], ["crate/output.ome.zar
   `display_entry(name, value, section=...)`. `parameter_entry` and
   `image_entry` build single entries.
 - `write_bilayers_config` validates the config by converting it with
-  biomero-schema's Bilayers adapter when biomero-schema is installed, and writes
-  it.
+  biomero-schema's Bilayers adapter when biomero-schema is installed
+  (`validate_bilayers_config` on its own), and writes it.
+- `bilayers_format(path)` gives a file's Bilayers format from its extension
+  (`tif` as `tiff`, `jpg` as `jpeg`, a Zarr store as `omezarr`).
 - `write_parameters` writes possibly nested values to `parameters.yaml`
   (`PARAMETERS_FILE_NAME`), with values YAML cannot hold (e.g. paths) as text;
   `plain_value` and `write_yaml` do this for any data.
@@ -300,13 +321,16 @@ fmi link-submission S-BIAD217 https://seek.famenl.org/assays/46   # after submis
   (`write_record_file()`); `--name` sets the file's name.
 - `suggest`: what SEEK's search finds, for a person to confirm
   (`suggest_records()`); `--type` limits it to a kind of record (default
-  `assays`).
+  `assays`; `types=None` in Python searches all).
 - `ingest`: until SEEK reads ISA RO-Crates itself, fills in the acquisition
   fields of the assay (instrument, pixels, z, channels, time points; FAME's
   assay metadata by default), only where they are empty: what was entered in
   SEEK is never overwritten (`ingest_crate()`). The assay is the one the store's
   crate is part of, else the one its packaged record file names, else
-  `--record`.
+  `--record`. In Python, `crate_acquisition(store)` gives what is read, and
+  `ingest_crate(..., fields=...)` maps it to other extended metadata
+  attributes; only attributes the assay's metadata type has are filled in, and
+  an assay without extended metadata is left as it is, with a warning.
 - `link-submission`: a SEEK data file linking to the BioImage Archive study,
   as FAME links published data, attached to the assays; run again, it reuses
   it when one of the assays is already linked to it (`link_submission()`);
