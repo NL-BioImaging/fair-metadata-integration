@@ -404,8 +404,8 @@ def packaged_record(crate_folder, graph, root):
 
 def ingest_crate(store, token, record=None, fields=FAME_ASSAY_FIELDS, timeout=30, dry_run=False):
     """Fill in, in the SEEK assay *record* (by default the record the store's crate is part of, or else the one its
-    packaged record file names), the acquisition
-    metadata the crate of the OME-Zarr *store* holds (see :func:`crate_acquisition`); return what was filled in.
+    packaged record file names), the acquisition metadata the crate of the OME-Zarr *store* holds (see
+    :func:`crate_acquisition`); return what was filled in.
 
     An interim step, until SEEK reads ISA RO-Crates itself. It writes the assay's extended metadata, in the
     attributes *fields* names (by default FAME's assay metadata), and only those left empty: what was entered in
