@@ -465,7 +465,7 @@ and writes, by the kind of metadata in this diagram's colours, without the archi
 a larger window (its icons are Font Awesome's, which the script loads too):
 
 ```bash
-python docs/diagrams/render_mermaid.py docs/diagrams/overview.mmd --width 2800 --height 1700
+python docs/diagrams/render_mermaid.py docs/diagrams/overview.mmd --width 2600 --height 1400
 ```
 
 The earlier version of the linking note, with its table and diagram, is in

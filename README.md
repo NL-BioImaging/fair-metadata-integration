@@ -9,16 +9,17 @@ an `ro-crate-metadata.json` describing the run, alongside the files it
 describes (only the workflow specification, parameters and metadata files are
 copied in; see below).
 
-![What fair-metadata-integration takes in and writes, by the kind of metadata: from the source images and the
-ISA record file next to them, an OME-Zarr store's RO-Crate (acquisition metadata) and, with a workflow run's
-metadata, a run's RO-Crate, which a package RO-Crate of the study, from the ISA metadata, holds as nested
-crates](docs/diagrams/overview.png)
+![What fair-metadata-integration takes in and writes: build_ro_crate makes the base crate from the ISA metadata;
+create_zarr_ro_crate adds the source images and their acquisition metadata to it for an OME-Zarr store's RO-Crate,
+and create_ro_crate adds a workflow run for a run's RO-Crate or, with an investigation, the package RO-Crate that holds
+the others nested](docs/diagrams/overview.png)
 
-The colours are the kinds of metadata: ISA (blue), acquisition (purple), workflow (gold), the image data (orange) and
-the crates (green). The three functions build on one common crate (`build_ro_crate`), which gives every crate its
-licence, the ISA record file, `isPartOf` and the preview; each adds what its crate is about. The diagram's source is [docs/diagrams/overview.mmd](docs/diagrams/overview.mmd); how the
-metadata of a study flows between its ISA records, the crates and its archive submission is in
-[docs/fair-metadata-integration.md](docs/fair-metadata-integration.md).
+Both functions start from the crate `build_ro_crate` makes, with the ISA metadata, the licence and the record file,
+and add their own part: `create_zarr_ro_crate` the images and their acquisition, `create_ro_crate` the workflow run
+or, given an investigation, the package of a study. The colours are the kinds of metadata: ISA (blue), acquisition
+(purple), workflow (gold), the image data (orange) and the crates (green). The diagram's source is
+[docs/diagrams/overview.mmd](docs/diagrams/overview.mmd); how the metadata of a study flows between its ISA records,
+the crates and its archive submission is in [docs/fair-metadata-integration.md](docs/fair-metadata-integration.md).
 
 ## Installation
 
