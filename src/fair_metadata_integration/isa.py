@@ -320,18 +320,13 @@ def existing_entity(crate, item, crate_path):
     return crate.get(relative + ('/' if path.is_dir() else ''))
 
 
-def local_source(entity):
-    """The local file or folder an entity was made from, or None."""
-    source = getattr(entity, 'source', None)
-    return source if source is not None and os.path.exists(source) else None
-
-
 def part_crate_folder(part, crate_path):
     """The folder of the crate an assay's data entity *part* is, or is in, other than the crate at *crate_path*;
     or None. In the crate's folder that is the nearest nested crate holding it (e.g. the store whose labels are the
     assay's data); outside it (data not in the package), only a folder that is a crate itself."""
+    from .preview import local_source
     source = local_source(part)
-    if source is None:
+    if source is None or not os.path.exists(source):
         return None
     if Path(source).resolve().is_relative_to(Path(crate_path).resolve()):
         return nested_crate_folder(source, crate_path)
