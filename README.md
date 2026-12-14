@@ -5,8 +5,9 @@ Integrate and package all metadata into RO-Crate, linking to other metadata file
 Given a [Bilayers](https://github.com/bilayer-containers/bilayers) workflow
 specification and the image data an analysis consumed and produced, this package
 writes a [Workflow RO-Crate](https://w3id.org/workflowhub/workflow-ro-crate/1.1):
-an `ro-crate-metadata.json` describing the run, alongside copies of the files it
-describes.
+an `ro-crate-metadata.json` describing the run, alongside the files it
+describes (only the workflow specification, parameters and metadata files are
+copied in; see below).
 
 ## Installation
 
@@ -169,10 +170,16 @@ create_ro_crate("package", investigation=investigation,
   run's folder or an OME-Zarr store, conforms to `https://w3id.org/ro/crate` and
   is described as a whole, also when only something in it (e.g. its `labels/`)
   is given. The preview links to its own preview. Each nested crate of an assay
-  that has a `url` gets `isPartOf` that record, in its own metadata (and
-  preview): the only change made to it.
+  that has a `url` (the one its data is, or is in), and every crate nested in
+  that one (e.g. the store in a run's folder), gets `isPartOf` that record, in
+  its own metadata (and preview), unless it has it already: the only change made
+  to it. Each points to the record itself, so it still says so on its own.
 - **A single run**: with a workflow as well, the investigation and the run are
   one crate, and the assay whose data the run used or made `mentions` it.
+- **Several runs**: each run's folder, written in place in the package folder
+  (its data outside it is referenced by relative paths), is a nested crate.
+- **Paths** (a study's or assay's `path`, an assay's `data`) are relative to the
+  crate's folder, or absolute.
 - **A single conversion**: `create_zarr_ro_crate(store, ..., investigation=...)`
   makes the store's crate the package; an assay given no data then `mentions`
   the store's acquisition and derivation.
@@ -190,14 +197,17 @@ create_ro_crate("package", investigation=investigation,
   it as the ISA RO-Crate profile describes: creators, grants, citations, and an
   assay that `mentions` a `LabProcess` executing its protocols on its samples.
   `details=False` reads only the tree.
-- `part_of` (a URL, a `dict` of its `url` and `name`, or a list) gives any crate
-  an `isPartOf`.
+- `part_of` (a URL, a `dict` of its `url` and optionally `name` and
+  `description`, or a list) gives any crate an `isPartOf`.
 - **The ISA record the data belongs to**: a record given as `part_of` (its URL)
   is stated in the crate as the root's `isPartOf`. A record file next to the
   data, a `fame.json` or `seek.json` in the folder of an input (a run's inputs,
   a store's sources; also in an input that is a folder, and in the folders of a
   group's paths), is packaged in the crate as it is, about the crate's root; it
-  is not read, so any content will do, e.g. the record as FAME serves it:
+  is not read, so any content will do, e.g. the record as FAME serves it. The
+  file is not looked for in the folders above (for tiles in subfolders, put it in
+  each). One outside the crate is copied to its root (`fame-2.json` and so on
+  when there are several):
 
   ```bash
   curl -H "Accept: application/vnd.api+json" https://seek.famenl.org/assays/46 > fame.json
@@ -206,10 +216,12 @@ create_ro_crate("package", investigation=investigation,
   Both can be given. `find_record=False` leaves the file out; a package (with
   `investigation`) gets none, as its records are the investigation's.
   `find_record_file(path)` finds the file, and `record_from_folder(path)` reads
-  a record's URL and name from it, for tools that want them.
+  a record's URL and name from it, for tools that want them (from the record as
+  SEEK serves it, a mapping of its `url`, its bare URL, or a list of those).
 
 `create_ro_crate` warns about files in the crate's folder that the crate does
-not describe, e.g. results that were not given as outputs. See
+not describe, e.g. results that were not given as outputs (not for a crate in an
+OME-Zarr store). See
 [docs/fair-metadata-integration.md](docs/fair-metadata-integration.md) for the design.
 
 ### Helpers for writing a run's files
@@ -255,8 +267,9 @@ create_ro_crate("crate", config_path, ["data/input.tif"], ["crate/output.ome.zar
 
 ### Command line
 
-The same is available as the `create-ro-crate` command (or
-`python -m fair_metadata_integration`):
+A run's crate is available as the `create-ro-crate` command (or
+`python -m fair_metadata_integration`); the license, name and description,
+`part_of`, `investigation` and the other arguments above are set from Python:
 
 ```bash
 create-ro-crate crate config.yaml \
@@ -274,7 +287,7 @@ Run `create-ro-crate --help` for details.
 
 The `fmi` command works with the SEEK records (e.g. in FAME) data belongs to;
 writes take a SEEK API token, by default from the `SEEK_TOKEN` environment
-variable:
+variable, or `--token`:
 
 ```bash
 fmi record https://seek.famenl.org/assays/46 acquisition/   # write acquisition/fame.json
@@ -284,16 +297,22 @@ fmi link-submission S-BIAD217 https://seek.famenl.org/assays/46   # after submis
 ```
 
 - `record`: the record as SEEK serves it, which also checks it exists
-  (`write_record_file()`).
+  (`write_record_file()`); `--name` sets the file's name.
 - `suggest`: what SEEK's search finds, for a person to confirm
-  (`suggest_records()`).
+  (`suggest_records()`); `--type` limits it to a kind of record (default
+  `assays`).
 - `ingest`: until SEEK reads ISA RO-Crates itself, fills in the acquisition
-  fields of the assay the store's crate is part of (instrument, pixels, z,
-  channels, time points; FAME's assay metadata by default), only where they
-  are empty: what was entered in SEEK is never overwritten (`ingest_crate()`).
+  fields of the assay (instrument, pixels, z, channels, time points; FAME's
+  assay metadata by default), only where they are empty: what was entered in
+  SEEK is never overwritten (`ingest_crate()`). The assay is the one the store's
+  crate is part of, else the one its packaged record file names, else
+  `--record`.
 - `link-submission`: a SEEK data file linking to the BioImage Archive study,
   as FAME links published data, attached to the assays; run again, it reuses
-  it (`link_submission()`).
+  it when one of the assays is already linked to it (`link_submission()`);
+  `--title`, `--description` and `--license` describe it.
+
+Run `fmi <command> --help` for all options.
 
 Only the workflow specification, the parameters file and metadata files are
 copied into the crate. Data inside `dest_path`, such as the outputs the workflow
@@ -515,8 +534,8 @@ a crate passes the validator's required checks and nearly all recommended ones:
 - the workflow: its format, size, a `description` from the config's first
   citation, `conformsTo` the Bioschemas ComputationalWorkflow profile, and the
   `version` and `url` of the `software` it is part of;
-- a `README.md` about the crate, written from its name and description; a
-  README of your own is described as it is, never overwritten;
+- for a run's crate, a `README.md` about it, written from its name and
+  description; a README of your own is described as it is, never overwritten;
 - a property with one value is written as that value, not a list of one.
 
 The run's `agent` and the crate's `publisher`, a person or organisation, are
@@ -526,7 +545,9 @@ drop-down with `license_entry()`.
 The crate's JSON-LD context is extended with terms for describing biological
 imaging metadata — `biosample`, `specimen`, `organism_classification`,
 `preparation_method`, `channel` and others — so those properties can be added to
-the crate's entities.
+the crate's entities, and with the Bioschemas terms a package uses for its
+assays (`Sample`, `LabProcess`, `LabProtocol`, `executesLabProtocol`,
+`labEquipment`).
 
 ## Development
 
@@ -575,7 +596,7 @@ All changes are directed and approved by a maintainer, and checked by automated 
 
 ## Citing
 
-Please cite muvis-align using the following DOI: [![DOI](https://zenodo.org/badge/github/1353290562.svg)](https://doi.org/10.5281/zenodo.24761589)
+Please cite fair-metadata-integration using the following DOI: [![DOI](https://zenodo.org/badge/github/1353290562.svg)](https://doi.org/10.5281/zenodo.24761589)
 
 ## License
 

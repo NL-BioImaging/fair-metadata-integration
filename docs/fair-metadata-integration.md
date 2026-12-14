@@ -6,7 +6,7 @@ ISA records in [FAIRDOM SEEK](https://seek4science.org/) (e.g. the
 store, a package RO-Crate of the whole study, and its
 [BioImage Archive](https://www.ebi.ac.uk/bioimage-archive/) submission. It is a
 design note and plan for this repository: the packaging of a study (part 2) is
-implemented; the [to-do list](#to-do) says what is not.
+implemented, as is every item of its [to-do list](#to-do).
 
 ## Part 1: the metadata flow
 
@@ -48,11 +48,11 @@ their URLs exist before any image does.
 |---|---|---|---|
 | ① Planning | Investigation, study, assay, people, funding | FAME ISA records (MANUAL) | Package crate (REMBI *Study*) |
 | ① Planning | Biosample, specimen, preparation | FAME samples / assay fields (MANUAL) | Package crate (REMBI *Biosample* / *Specimen*) |
-| ① Planning | Licence, imaging method term | FAME investigation / project (MANUAL) | Package crate |
+| ① Planning | Licence, imaging method term | FAME investigation (licence: else its project's default) / assay (MANUAL) | Package crate |
 | ② Conversion | Which FAME record the data belongs to | The record's URL given to the converter, or a JSON file in the source folder (see below) | OME-Zarr crate: the URL as its record, the file packaged in it |
 | ② Conversion | Acquisition | Image files, at conversion | OME-Zarr crates (REMBI *Image acquisition*) |
 | ②b Ingest (interim, optional) | Acquisition metadata | OME-Zarr crates | FAME, until SEEK reads ISA RO-Crates natively |
-| ②c Processing | Processing, analysis | Workflow runs (tool, version, parameters) | Run crates (REMBI *Analysis*) |
+| ②c Processing | Processing, analysis | Workflow runs (tool, version, parameters, inputs and outputs) | Run crates (REMBI *Analysis*), and the crates of the stores a run writes |
 | ③ Packaging | All of the above, for the data to submit | FAME (copied in) + OME-Zarr and run crates (nested) | Submission |
 | ④ Submission | All of it, as it is | Package crate | BioImage Archive study `S-BIAD…`, its REMBI derived by the archive |
 | ⑤ Back-link | Where the data is | BioImage Archive URL | FAME data files, created then |
@@ -76,15 +76,19 @@ ways:
    data is part of (`isPartOf`).
 2. **A JSON file in the source folder** (`fame.json` or `seek.json`), which
    the converter, through this package, looks for: it is packaged in the crate
-   as it is, and linked from it as being about the data. It is not read, so it
-   needs no fixed format; e.g. the record as FAME serves it:
+   as it is, about the crate's root. The crate does not read it, so it needs no
+   fixed format; e.g. the record as FAME serves it (or `fmi record <url>
+   <folder>`):
    ```bash
    curl -H "Accept: application/vnd.api+json" https://seek.famenl.org/assays/46 > fame.json
    ```
 
-A run's crate does the same with the files next to its inputs. With neither,
-packaging adds the `isPartOf` later. The record is a pointer to where the
-metadata is, not a second place to enter metadata.
+A run's crate does the same with the files next to its inputs. The file is
+looked for in the folder of each input (and in an input that is a folder), not
+in the folders above it: for tiles spread over subfolders, it goes in each of
+them. Packaging stamps each crate with its assay's URL as well (see [Links](#links)).
+The record is a pointer to where the metadata is, not a second place to enter
+metadata.
 
 ### Reusing records
 
@@ -107,11 +111,14 @@ person to confirm.
 
 ### What links to what
 
-- **OME-Zarr crate → SEEK.** Its root is `isPartOf` its SEEK record: written at
-  conversion when the record's URL is given, otherwise added at packaging. A
-  record file next to the sources is packaged in the crate as it is.
-- **Package crate → OME-Zarr crates.** Each assay `Dataset` has its OME-Zarr
-  stores as parts, as nested crates, included as they are.
+- **OME-Zarr and run crates → SEEK.** Their root is `isPartOf` its SEEK record:
+  written at conversion (or by the run) when the record's URL is given, and
+  added at packaging. A record file next to the sources is packaged in the
+  crate as it is.
+- **Package crate → OME-Zarr and run crates.** Each assay `Dataset` has its
+  stores and runs as parts, as nested crates, included as they are but for the
+  `isPartOf` stamp. A store a run wrote is a part of the run's crate, not listed
+  again in the package's.
 - **Package crate → SEEK.** The investigation, each study and each assay have
   their SEEK record as `sameAs`, and the SEEK metadata REMBI asks for is copied
   in: the crate submitted carries all of it.
@@ -122,9 +129,11 @@ person to confirm.
   link-submission`). SEEK records
   stay editable and its API takes a token, so this is automated.
 - **SEEK ← OME-Zarr crates (②b, interim).** Until SEEK reads ISA RO-Crates
-  natively (in development), `fmi ingest` reads a store's crate and fills in
-  the assay's empty acquisition fields through the API, as SEEK takes in
-  BioImage Archive metadata now.
+  natively (in development), `fmi ingest` reads a store's crate (and the
+  store) and fills in the assay's empty acquisition fields through the API, as
+  SEEK takes in BioImage Archive metadata now. The assay is the crate's
+  `isPartOf`, else the one its packaged record file names, else given with
+  `--record`.
 
 ### The metadata models
 
@@ -133,8 +142,18 @@ person to confirm.
   adds them as extended metadata, in types named after REMBI and MIHCSME: a
   study's authors, licence, keywords, funding and publications; an assay's
   protocol, imaging (instrument, method as an FBbi term, parameters) and image
-  dimensions. Packaging reads them where they are there (see future
-  developments for MIHCSME).
+  dimensions. Packaging reads all but the image dimensions (which `fmi ingest`
+  writes) from any record where they are there; only the investigation's
+  licence (else its project's default) becomes the package's licence (see
+  future developments for MIHCSME).
+- **The OME-Zarr stores** hold the acquisition metadata twice over: the
+  store's own attributes (axes, pixel sizes, channels), and an
+  `acquisition-metadata.yaml` converted by
+  [imaging-metadata-converter](https://github.com/NL-BioImaging/imaging-metadata-converter),
+  which the store's crate links as conforming to that converter's LinkML imaging
+  model (biomero-converter and fair-segmentation write it). The crate itself
+  holds the instrument and acquisition time (`#acquisition`) and the conversion
+  or processing (`#derivation`).
 - **The BioImage Archive** describes a study with REMBI, which it derives from
   the submitted crate. REMBI has no investigation layer: that exists only in
   SEEK and in the package crate.
@@ -258,21 +277,31 @@ package/                          ← investigation crate (ISA)
 
 - No `studies/` or `assays/` folders are needed. A study or assay without a
   folder is a `Dataset` with a local id, `#study-<identifier>` /
-  `#assay-<identifier>` (RO-Crate allows a `#` `Dataset` to describe a set of
-  files; the profile's subdirectory is a SHOULD). Where a matching folder does
-  exist, its path is the id. This reuses the existing groups of files: their
-  files stay parts of the root, so they stay data entities.
+  `#assay-<identifier>` (the last part of an identifier that is a URL, e.g.
+  `#assay-46`; RO-Crate allows a `#` `Dataset` to describe a set of files; the
+  profile's subdirectory is a SHOULD). Given a `path` (an existing folder in the
+  crate), that folder is the study or assay. This reuses the existing groups of
+  files: their files stay parts of the root, so they stay data entities.
 - Study `hasPart` assays, assay `hasPart` its data, investigation `hasPart`
-  studies.
-- **Single run, flat folder** (the common case, e.g. one segmentation): one
-  call with both the workflow and `investigation` gives one crate whose root is
-  the investigation and which holds `#run`; the assay holding the run's data
-  (or a folder with it, e.g. the store whose `labels/` it wrote) `mentions` it.
+  studies (and assays given directly, without a study).
+- Paths (`path`, and an assay's `data`) are relative to the crate's folder, or
+  absolute; an assay's data not in the crate's folder is data outside it.
+- **Single run, flat folder**: one call with both the workflow and
+  `investigation` gives one crate whose root is the investigation and which
+  holds `#run`; the assay holding the run's data (or a folder with it, e.g. the
+  store whose `labels/` it wrote) `mentions` it. A tool has to pass the
+  investigation when it runs for this; none does yet (fair-segmentation's run
+  is packaged as one of several runs).
 - **Single conversion**: `create_zarr_ro_crate(..., investigation=...)` makes
   the store's own crate the package, the store being the flat folder; an assay
   given no data `mentions` the store's `#acquisition` and `#derivation`.
 - **Several runs**: each run keeps its own crate, written when it ran, in its
-  own folder; the package crate is written over them.
+  own folder; the package crate is written over them. A run's folder is written
+  in place, in the package folder: its input and the store's sources are
+  referenced by a path relative to it, which moving it breaks. A run may write
+  a store of its own (fair-segmentation writes the image and its labels, its
+  crate holding the acquisition, the segmentation as its derivation, and the
+  objects counted), nested in the run's crate.
 
 #### Data in the package, and data outside it
 
@@ -292,17 +321,25 @@ Both are supported; data uploaded with the package is the main case.
 - **To SEEK**: the `url` of the investigation, a study or an assay is its
   `sameAs`. (The ISA profile has no property for this: its `url` is the path of
   a metadata file, its `identifier` the ISA identifier.)
-- **Up from nested crates (`part_of`)**: a generic `part_of` option (a URL, or a
-  mapping of `url` and `name`) gives a crate's root an `isPartOf`. At
-  conversion it is given the SEEK record's URL when that is known: passed to the
-  converter, or found in a JSON file in the source folder (see the to-do list
-  below, and part 1). Otherwise the packaging step, which
-  knows both, stamps each nested crate of an assay with `isPartOf` its SEEK
-  assay URL, the only change made to a nested crate. A store that travels alone
-  (e.g. downloaded from the archive) then still says which study it belongs to.
-- **From SEEK**: `investigation_from_seek(url)` reads SEEK's public JSON:API and
+- **Up from nested crates (`part_of`)**: a generic `part_of` option (a URL, a
+  mapping of its `url` and optionally `name` and `description`, or a list of
+  those) gives a crate's root an `isPartOf`. At conversion it is given the SEEK
+  record's URL when that is known (passed to the converter); a record file in
+  the source folder is packaged instead (see part 1). The packaging step, which
+  knows both, stamps each nested crate of an assay, the one its data is or is
+  in, and every crate nested in that one (e.g. the store in a run's folder),
+  with `isPartOf` its SEEK assay URL, unless it has it already: the only change
+  made to a nested crate (and its preview, written again). Each points to the
+  SEEK record itself rather than to the crate around it: a store that travels
+  alone (e.g. downloaded from the archive) then still says which study it
+  belongs to, and the crate around it would not be there to point to. The
+  nesting itself is recorded downwards, each crate listing the crates directly
+  in it.
+- **From SEEK**: `investigation_from_seek(url)` reads SEEK's JSON:API and
   returns the `investigation` mapping, with identifiers, names, descriptions,
-  URLs and the study / assay tree; only each assay's `data` is left to add.
+  URLs and the study / assay tree, and (unless `details=False`) the metadata of
+  to-do 4; a token reads private records too. Only each assay's `data` is left
+  to add.
 
 #### Profiles and versions
 
@@ -313,8 +350,9 @@ Both are supported; data uploaded with the package is the main case.
   relies on (its one notable change is the Bioschemas namespace of four workflow
   terms in RO-Crate's context; the ISA terms, e.g. `LabProcess`, are defined in
   the crate's own context, with the URIs the profile's example uses).
-- License: as now, CC BY 4.0 by default (the ISA profile's default is "ALL RIGHTS
-  RESERVED BY THE AUTHORS"); a package should set it explicitly.
+- License: the `license` argument, else the investigation's, else CC BY 4.0
+  (the ISA profile's default is "ALL RIGHTS RESERVED BY THE AUTHORS"); a package
+  should set it explicitly.
 
 #### Checks
 
@@ -358,10 +396,11 @@ asks for.
    `fmi record <url> <folder>`, which also checks the record exists).
 3. *Outside this repository*: ~~a field for the record's URL in
    biomero-converter~~ (done: in each input's Metadata window, next to its
-   licence, and `--isa_record`), passed as `part_of`. The other tools
-   (muvis-align, fair-segmentation, bilayers containers) package a `fame.json`
-   next to their inputs without changes; a field to give the URL explicitly is
-   added only where wanted.
+   licence, in its Settings tab, and `--isa_record`), passed as `part_of`.
+   The other tools (muvis-align, fair-segmentation, containers built with
+   bilayers-auto-container) package a `fame.json` next to their inputs without
+   code changes, once they are built with this package 0.15 or later; a field
+   to give the URL explicitly is added only where wanted.
 4. ~~**Package crate copies in SEEK metadata**~~ (done):
    `investigation_from_seek` reads people, licence, keywords, funding,
    publications, and an assay's technology, protocol, imaging, organisms and
@@ -370,12 +409,17 @@ asks for.
 5. ~~**Back-link after submission**~~ (done): `fmi link-submission <accession>
    <assay>...` creates the SEEK data file linking to the BioImage Archive study,
    as FAME links published data, attached to the assays; run again, it reuses
-   it. Earlier accessions keep their own data files.
+   it (found through the assays already linked to it). Earlier accessions keep
+   their own data files.
 6. ~~*Interim*: fill in SEEK fields from OME-Zarr crates~~ (done:
    `fmi ingest <store>`), until SEEK reads ISA RO-Crates natively (see future
-   developments): the assay's empty acquisition fields only.
+   developments): the assay's empty acquisition fields only. Without an
+   `isPartOf`, the assay is the one the store's packaged record file names.
 7. ~~*Optional*: search SEEK to suggest a record~~ (done: `fmi suggest <seek>
    <query>`), for a person to confirm.
+8. ~~**Stamp crates nested in nested crates**~~ (done): a store in a run's
+   folder is part of its assay's record too, as is the store holding an assay's
+   data (e.g. its `labels/`).
 
 The writes (5, 6) follow SEEK's API documentation and examples, and are tested
 against a fake SEEK; they have not been run against FAME itself, to keep test
@@ -397,7 +441,8 @@ work a move would be cannot be judged yet. This package is placed to follow it:
 - The versions this package sets itself are constants: the Run Crate profiles
   (`RUN_CRATE_VERSION`) and the ISA profile (`ISA_PROFILE_VERSION`).
 - Entities are made through `rocrate`, not written as JSON, so a change in
-  serialisation stays in `rocrate`.
+  serialisation stays in `rocrate`; the one exception is the `isPartOf` stamp
+  on nested crates, which edits their JSON.
 
 What would take work here is a change in meaning: e.g. in how data outside the
 crate, nested crates or profiles are described, which this package does itself.
