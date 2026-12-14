@@ -1,0 +1,9 @@
+{
+  "name": "fair-metadata-integration",
+  "description": "Skill for describing bioimaging data, its processing and its studies as RO-Crates with fair-metadata-integration, linked to their FAIRDOM SEEK records",
+  "author": {"name": "Joost de Folter"},
+  "homepage": "https://nl-bioimaging.github.io/fair-metadata-integration/",
+  "repository": "https://github.com/NL-BioImaging/fair-metadata-integration",
+  "license": "MIT",
+  "skills": ["./skills/fair-metadata-integration"]
+}

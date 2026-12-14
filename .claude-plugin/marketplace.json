@@ -1,0 +1,14 @@
+{
+  "name": "fair-metadata-integration",
+  "owner": {
+    "name": "Joost de Folter"
+  },
+  "description": "Agent skills for using fair-metadata-integration, FAIR RO-Crate metadata for bioimaging data",
+  "plugins": [
+    {
+      "name": "fair-metadata-integration",
+      "source": "./",
+      "description": "Skill for describing bioimaging data, its processing and its studies as RO-Crates with fair-metadata-integration, linked to their FAIRDOM SEEK records"
+    }
+  ]
+}

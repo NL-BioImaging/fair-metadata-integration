@@ -585,6 +585,20 @@ the crate's entities, and with the Bioschemas terms a package uses for its
 assays (`Sample`, `LabProcess`, `LabProtocol`, `executesLabProtocol`,
 `labEquipment`).
 
+### For AI coding agents
+
+A skill teaches coding agents to use fair-metadata-integration: choosing the function for a run, a store or a
+study, writing its arguments, and linking data to its SEEK record. In Claude Code:
+
+```
+/plugin marketplace add NL-BioImaging/fair-metadata-integration
+/plugin install fair-metadata-integration@fair-metadata-integration
+```
+
+Other agents that read `SKILL.md` skills can use the
+[skills/fair-metadata-integration](https://github.com/NL-BioImaging/fair-metadata-integration/tree/main/skills/fair-metadata-integration)
+folder as it is.
+
 ## Development
 
 ```bash
