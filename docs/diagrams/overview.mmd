@@ -1,3 +1,10 @@
+---
+config:
+  flowchart:
+    subGraphTitleMargin:
+      top: 8
+      bottom: 70
+---
 flowchart LR
     %% What fair-metadata-integration takes in and writes, by the kind of
     %% metadata: ISA (blue), acquisition (purple), workflow (gold), the image
@@ -15,11 +22,11 @@ flowchart LR
 
     WFL["<i class='fa fa-sliders fa-2x'></i><br/><b>Workflow run</b><br/>config · parameters<br/>outputs"]
 
-    subgraph FMI["`**fair-metadata-integration**`"]
+    subgraph FMI["<b>fair-metadata-integration</b><br/>all three build on build_ro_crate:<br/>licence · ISA record file · isPartOf · preview"]
         direction TB
-        ZCR["<i class='fa fa-boxes-packing fa-2x'></i><br/>create_zarr_ro_crate"]
-        RCR["<i class='fa fa-boxes-packing fa-2x'></i><br/>create_ro_crate"]
-        PKGF["<i class='fa fa-boxes-packing fa-2x'></i><br/>create_ro_crate(investigation=...)"]
+        ZCR["<i class='fa fa-boxes-packing fa-2x'></i><br/><b>create_zarr_ro_crate</b><br/>+ the store: acquisition,<br/>conversion, measurements"]
+        RCR["<i class='fa fa-boxes-packing fa-2x'></i><br/><b>create_ro_crate</b><br/>+ the run: workflow,<br/>parameters, inputs, outputs"]
+        PKGF["<i class='fa fa-boxes-packing fa-2x'></i><br/><b>create_ro_crate(investigation=...)</b><br/>+ the ISA investigation,<br/>stamps its nested crates"]
     end
 
     STORE[("<i class='fa fa-database fa-2x'></i><br/><b>OME-Zarr + RO-Crate</b><br/>acquisition · conversion<br/>measurements · ISA record")]
@@ -50,7 +57,7 @@ flowchart LR
     classDef wf fill:#fff8e6,stroke:#b08a1e,stroke-width:2px,color:#4d3c08
     classDef pkg fill:#eef7ee,stroke:#3c8c4a,stroke-width:2px,color:#1f4a27
     classDef data fill:#fff3e8,stroke:#ef6c00,stroke-width:2px,color:#5a3208
-    classDef nlbi fill:#e8f5e9,stroke:#3faa4a,stroke-width:2px,color:#1b5e20
+    classDef nlbi fill:#ffffff,stroke:#2e7d32,stroke-width:3px,color:#1b5e20
 
     class ISA,REC isa
     class SRC data
@@ -60,4 +67,4 @@ flowchart LR
     class ZCR,RCR,PKGF nlbi
 
     style DATA fill:#fafafa,stroke:#546e7a,stroke-width:2px,color:#263238
-    style FMI fill:#f1f8f2,stroke:#3faa4a,stroke-width:3px,color:#1b5e20
+    style FMI fill:#dcedc8,stroke:#1b5e20,stroke-width:6px,color:#0d3b12

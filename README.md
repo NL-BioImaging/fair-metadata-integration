@@ -15,7 +15,8 @@ metadata, a run's RO-Crate, which a package RO-Crate of the study, from the ISA 
 crates](docs/diagrams/overview.png)
 
 The colours are the kinds of metadata: ISA (blue), acquisition (purple), workflow (gold), the image data (orange) and
-the crates (green). The diagram's source is [docs/diagrams/overview.mmd](docs/diagrams/overview.mmd); how the
+the crates (green). The three functions build on one common crate (`build_ro_crate`), which gives every crate its
+licence, the ISA record file, `isPartOf` and the preview; each adds what its crate is about. The diagram's source is [docs/diagrams/overview.mmd](docs/diagrams/overview.mmd); how the
 metadata of a study flows between its ISA records, the crates and its archive submission is in
 [docs/fair-metadata-integration.md](docs/fair-metadata-integration.md).
 
