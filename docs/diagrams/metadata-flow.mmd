@@ -30,8 +30,8 @@ flowchart LR
     BIA[("<b>④ BioImage Archive</b><br/><i>study, its REMBI derived<br/>from the crate</i>")]
 
     ISA -- "link to its record" --> ACQ
-    ISA -- "link to its record" --> WF
     ACQ -- "processed" --> WF
+    ISA -- "link to its record" --> WF
     ISA -- "copied in" --> PKG
     ACQ -- "included" --> PKG
     WF -- "included" --> PKG
