@@ -623,6 +623,11 @@ pytest -s -k test_example_crate
 python tests/test_metadata_integration.py [folder]
 ```
 
+For coding agents working on FMI itself,
+[AGENTS.md](https://github.com/NL-BioImaging/fair-metadata-integration/blob/main/AGENTS.md) holds the conventions to
+follow, and the `fmi-change-round` skill in `.claude/skills/` the steps of a change: checking the tools that use FMI
+against a branch, the docs, the diagrams and a release. Claude Code picks both up when it works in a checkout.
+
 The [documentation site](https://nl-bioimaging.github.io/fair-metadata-integration/) is built with MkDocs from
 this README: each page in `docs/` includes its part of it (the design doc and its diagrams are not on the site), and
 the API reference comes from the docstrings. The *docs* workflow builds it on every pull request and deploys it from
