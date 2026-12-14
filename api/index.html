@@ -1,0 +1,1567 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="FAIR metadata for bioimaging data and its processing, as RO-Crates">
+      
+      
+      
+        <link rel="canonical" href="https://nl-bioimaging.github.io/fair-metadata-integration/api/">
+      
+      
+        <link rel="prev" href="../usage/">
+      
+      
+        <link rel="next" href="../development/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>API reference - fair-metadata-integration</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/_mkdocstrings.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#api-reference" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="fair-metadata-integration" class="md-header__button md-logo" aria-label="fair-metadata-integration" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            fair-metadata-integration
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              API reference
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m14.3 16-.7-2h-3.2l-.7 2H7.8L11 7h2l3.2 9zM20 8.69V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12zm-9.15 3.96h2.3L12 9z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to system preference"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Switch to system preference" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/NL-BioImaging/fair-metadata-integration" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    fair-metadata-integration
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="fair-metadata-integration" class="md-nav__button md-logo" aria-label="fair-metadata-integration" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    fair-metadata-integration
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/NL-BioImaging/fair-metadata-integration" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    fair-metadata-integration
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../usage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Usage
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        fair_metadata_integration
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.bilayers_config" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        bilayers_config
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.bilayers_format" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        bilayers_format
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.crate_acquisition" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        crate_acquisition
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.create_ro_crate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        create_ro_crate
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.create_zarr_ro_crate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        create_zarr_ro_crate
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.display_entry" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        display_entry
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.find_record_file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        find_record_file
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.get_ome_zarr_version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        get_ome_zarr_version
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.image_entry" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        image_entry
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.ingest_crate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ingest_crate
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.investigation_from_seek" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        investigation_from_seek
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.license_entry" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        license_entry
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.link_submission" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        link_submission
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.parameter_entry" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        parameter_entry
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.plain_value" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        plain_value
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.record_from_folder" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        record_from_folder
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.suggest_records" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        suggest_records
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.validate_bilayers_config" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        validate_bilayers_config
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.write_bilayers_config" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        write_bilayers_config
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.write_parameters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        write_parameters
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.write_record_file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        write_record_file
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.write_yaml" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        write_yaml
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        fair_metadata_integration
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.bilayers_config" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        bilayers_config
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.bilayers_format" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        bilayers_format
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.crate_acquisition" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        crate_acquisition
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.create_ro_crate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        create_ro_crate
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.create_zarr_ro_crate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        create_zarr_ro_crate
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.display_entry" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        display_entry
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.find_record_file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        find_record_file
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.get_ome_zarr_version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        get_ome_zarr_version
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.image_entry" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        image_entry
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.ingest_crate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ingest_crate
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.investigation_from_seek" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        investigation_from_seek
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.license_entry" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        license_entry
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.link_submission" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        link_submission
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.parameter_entry" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        parameter_entry
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.plain_value" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        plain_value
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.record_from_folder" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        record_from_folder
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.suggest_records" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        suggest_records
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.validate_bilayers_config" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        validate_bilayers_config
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.write_bilayers_config" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        write_bilayers_config
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.write_parameters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        write_parameters
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.write_record_file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        write_record_file
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.write_yaml" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        write_yaml
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="api-reference">API reference</h1>
+
+
+<div class="doc doc-object doc-module">
+
+
+
+<a id="fair_metadata_integration"></a>
+    <div class="doc doc-contents first">
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="fair_metadata_integration.bilayers_config" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">bilayers_config</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">parameters</span><span class="p">,</span> <span class="n">inputs</span><span class="o">=</span><span class="p">(),</span> <span class="n">outputs</span><span class="o">=</span><span class="p">(),</span> <span class="n">citations</span><span class="o">=</span><span class="p">(),</span> <span class="n">docker_image</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">cli_command</span><span class="o">=</span><span class="s1">''</span><span class="p">,</span> <span class="n">choices</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">section</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">display_only</span><span class="o">=</span><span class="p">())</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Return the Bilayers config of the workflow <em>name</em>.</p>
+<p><em>parameters</em> maps the workflow's parameter names to the values the run used; values
+that are None are left out. <em>choices</em> maps the names of the parameters that are
+drop-downs to the values they offer; <em>section</em> is the section_id of the parameters,
+under which a run's parameters file then holds their values. <em>inputs</em> and <em>outputs</em>
+are entries as <code>image_entry</code> returns them, <em>display_only</em> entries as
+<code>display_entry</code> returns them; <em>docker_image</em> is a mapping of org, name, tag and
+platform.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="fair_metadata_integration.bilayers_format" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">bilayers_format</span><span class="p">(</span><span class="n">path</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Return the Bilayers format name of an image file or folder, e.g. 'tiff' or 'omezarr'.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="fair_metadata_integration.crate_acquisition" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">crate_acquisition</span><span class="p">(</span><span class="n">store</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>What the crate of the OME-Zarr <em>store</em> says of its acquisition: the 'instrument' (its name) and, from the
+store's first image, its 'pixels_x_y' (e.g. '2048 x 2048'), 'z_stacks', 'channels' and 'timepoints' (those
+known); and the 'record' the store is part of, if it says: its isPartOf, else the record file packaged in it
+(see <code>packaged_record</code>).</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="fair_metadata_integration.create_ro_crate" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">create_ro_crate</span><span class="p">(</span><span class="n">dest_path</span><span class="p">,</span> <span class="n">workflow_schema_filename</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">input_paths</span><span class="o">=</span><span class="p">(),</span> <span class="n">output_paths</span><span class="o">=</span><span class="p">(),</span> <span class="n">metadata_paths</span><span class="o">=</span><span class="p">(),</span> <span class="n">parameters</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">copy_inputs</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">copy_outputs</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">gen_preview</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">metadata_conforms_to</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">ome_version</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">run_name</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">start_time</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">end_time</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">software</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">license</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">part_of</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">investigation</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">find_record</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Write an RO-Crate to <em>dest_path</em>; return the crate.</p>
+<p>With a bilayers workflow <em>workflow_schema_filename</em> it is a Workflow Run Crate for a run
+of that workflow. Without one, it describes just the data: <em>dest_path</em> and the files and
+folders given, e.g. an OME-Zarr store and the metadata files in it.</p>
+<p><em>input_paths</em> and <em>output_paths</em> are the data the run consumed and produced; a single
+input can also be given as just its path. Instead of a path, an item can be a group of
+many files, as a mapping of its 'name', 'paths' and optionally 'description' and
+'list_file': a Dataset with those files as its parts, or listed in that CSV file
+(see <code>add_data_group</code>). <em>metadata_paths</em> are further
+files describing the data, which are copied into the crate.</p>
+<p><em>parameters</em> are the values of the workflow's parameters in this run: a mapping, or
+the path of a YAML or JSON file of one, which is then also added to the crate. They need
+a workflow to be the values of.</p>
+<p>Inputs and outputs outside <em>dest_path</em> are not copied, unless <em>copy_inputs</em> /
+<em>copy_outputs</em> is set (then they are copied to the crate root): they are described as
+data deliberately not in the crate, or by their URL when given as one.</p>
+<p><em>name</em> and <em>description</em> are those of the crate's root dataset; the description defaults
+to what the crate holds. <em>license</em> is the license of its content, as RO-Crate requires:
+its URL, or a mapping of its 'url' and 'name' (default: CC BY 4.0). <em>metadata_conforms_to</em>
+is the schema the metadata files follow, as a mapping of its 'url' and optionally its
+'name' and 'version'. When <em>dest_path</em> is an OME-Zarr store, the root dataset conforms
+to its OME-NGFF version: <em>ome_version</em>, or else the one the store states.</p>
+<p><em>run_name</em>, <em>start_time</em> and <em>end_time</em> (datetimes or ISO text) describe the run;
+<em>software</em> is what implements the workflow, as a mapping of its 'name' and optionally
+its 'url' and 'version'.</p>
+<p><em>part_of</em> is what the crate is part of, e.g. its record elsewhere: a URL, a mapping of
+its 'url' and optionally 'name' and 'description', or a list of those (the root's isPartOf).</p>
+<p>With <em>investigation</em>, the crate is also an ISA investigation (ISA RO-Crate profile), with
+its studies and assays, which can be linked to their records elsewhere (e.g. in SEEK);
+see <code>~fair_metadata_integration.isa.add_investigation</code>. Its name and description
+are the crate's, unless <em>name</em> or <em>description</em> is given.</p>
+<p>A file next to the inputs that names the ISA record the data belongs to (a fame.json or
+seek.json in an input's folder, e.g. the record as FAME serves it) is packaged in the crate
+as it is, about the crate's root, unless <em>find_record</em> is False; it is not read. A record
+given as <em>part_of</em> is stated as the root's isPartOf. A package (with <em>investigation</em>) gets
+no such file: its records are the investigation's.</p>
+<p>Files in <em>dest_path</em> that the crate does not describe are listed in a warning.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="fair_metadata_integration.create_zarr_ro_crate" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">create_zarr_ro_crate</span><span class="p">(</span><span class="n">store_path</span><span class="p">,</span> <span class="n">metadata_paths</span><span class="o">=</span><span class="p">(),</span> <span class="n">metadata_conforms_to</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">ome_version</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">gen_preview</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">source_paths</span><span class="o">=</span><span class="p">(),</span> <span class="n">acquisition_metadata</span><span class="o">=</span><span class="p">(),</span> <span class="n">derivation</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">measurements</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">license</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">part_of</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">investigation</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">find_record</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Write an RO-Crate into the existing OME-Zarr store <em>store_path</em>, describing it; return the crate.</p>
+<p>Only ro-crate-metadata.json (with <em>gen_preview</em> the preview, and the 'list_file' of a group
+of sources) is written: the store itself is left as it is. The root dataset is the store,
+named after it, with its Zarr format and the OME-NGFF version it conforms to: <em>ome_version</em>,
+or else the one the store states. <em>description</em> defaults to what the store holds;
+<em>license</em> is as for <code>create_ro_crate</code>.</p>
+<p><em>metadata_paths</em> are files in the store describing it, e.g. its acquisition metadata;
+<em>metadata_conforms_to</em> is the schema they follow, as a mapping of its 'url' and
+optionally its 'name' and 'version'.</p>
+<p>Where the store came from: <em>source_paths</em> are the images it was made from, which it is
+based on, each a path or a group of paths as for <code>create_ro_crate</code>;
+<em>acquisition_metadata</em> is the metadata of (some of) those images, as mappings, in which the instrument and acquisition times are looked up; <em>derivation</em> is how it was
+made from them, as a mapping of its 'name', and optionally its 'software' (a mapping of
+'name', 'url' and 'version'), 'start_time' and 'end_time'; <em>measurements</em> map the names
+of values measured on it to a value, or to a mapping of its 'value', 'description' and 'unit'.</p>
+<p><em>part_of</em> and <em>find_record</em> are as for <code>create_ro_crate</code>, the record file being looked
+for next to the sources.</p>
+<p><em>investigation</em> is as for <code>create_ro_crate</code>: with <em>investigation</em>,
+the store's crate is also the package of a single conversion, an ISA investigation in a
+flat folder. Its root is the store, so an assay need not list data: one that lists none
+mentions how the store was made (its acquisition and derivation).</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="fair_metadata_integration.display_entry" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">display_entry</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="n">section</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Return a display-only entry for one value: shown, but not passed to the command.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="fair_metadata_integration.find_record_file" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">find_record_file</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">names</span><span class="o">=</span><span class="n">RECORD_FILE_NAMES</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>The file next to the data at <em>path</em> that names the ISA record it belongs to (the first of <em>names</em> found), or
+None. It is looked for in the folder <em>path</em> is in and, when <em>path</em> is a folder, in <em>path</em> itself first.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="fair_metadata_integration.get_ome_zarr_version" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">get_ome_zarr_version</span><span class="p">(</span><span class="n">path</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>The OME-NGFF version an OME-Zarr store states, or None.</p>
+<p>OME-Zarr 0.5 states it once for the store, earlier versions in each of its multiscales,
+plate or well; a bioformats2raw store, in each of its image series.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="fair_metadata_integration.image_entry" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">image_entry</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="s1">''</span><span class="p">,</span> <span class="n">subtype</span><span class="o">=</span><span class="p">(),</span> <span class="n">formats</span><span class="o">=</span><span class="p">(),</span> <span class="n">unique_string</span><span class="o">=</span><span class="p">(</span><span class="s1">'*'</span><span class="p">,),</span> <span class="n">section</span><span class="o">=</span><span class="s1">'inputs'</span><span class="p">,</span> <span class="n">depth</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">pyramidal</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">optional</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">file_count</span><span class="o">=</span><span class="s1">'single'</span><span class="p">,</span> <span class="n">cli_order</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Return an input or output entry describing an image.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="fair_metadata_integration.ingest_crate" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">ingest_crate</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">token</span><span class="p">,</span> <span class="n">record</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">fields</span><span class="o">=</span><span class="n">FAME_ASSAY_FIELDS</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">30</span><span class="p">,</span> <span class="n">dry_run</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Fill in, in the SEEK assay <em>record</em> (by default the record the store's crate is part of, or else the one its
+packaged record file names), the acquisition metadata the crate of the OME-Zarr <em>store</em> holds (see
+<code>crate_acquisition</code>); return what was filled in.</p>
+<p>An interim step, until SEEK reads ISA RO-Crates itself. It writes the assay's extended metadata, in the
+attributes <em>fields</em> names (by default FAME's assay metadata), and only those left empty: what was entered in
+SEEK is never overwritten. An assay without such extended metadata is left as it is. With <em>dry_run</em>, nothing is
+written.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="fair_metadata_integration.investigation_from_seek" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">investigation_from_seek</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="n">token</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">30</span><span class="p">,</span> <span class="n">details</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>The investigation at <em>url</em> in SEEK (e.g. https://seek.example.org/investigations/22), with its studies and
+their assays, as the mapping <code>~fair_metadata_integration.create_ro_crate</code> takes as its <em>investigation</em>.</p>
+<p>Each record's URL is its 'identifier' and 'url', its title its 'name', its description its 'description'.
+With <em>details</em>, the metadata entered in SEEK is read too, where it is there (see <code>record_details</code>): people,
+license, keywords, funding and publications; an assay's protocol, imaging, organisms and samples. Only each
+assay's 'data' is left to add: which files and folders of the crate it holds. Public records need no <em>token</em>;
+with a SEEK API token, private records the token can read are read too.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="fair_metadata_integration.license_entry" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">license_entry</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s1">'license'</span><span class="p">,</span> <span class="n">section</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Return the drop-down entry choosing the license of a run's output, which its crate records: the
+COMMON_LICENSES by URL, the default first.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="fair_metadata_integration.link_submission" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">link_submission</span><span class="p">(</span><span class="n">assays</span><span class="p">,</span> <span class="n">accession</span><span class="p">,</span> <span class="n">token</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">license</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">30</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Link the SEEK <em>assays</em> (their URLs) to the BioImage Archive study <em>accession</em> (e.g. S-BIAD217) holding their
+data: a SEEK data file whose content is the study's page, as FAME links published data. Return its URL.</p>
+<p>Run after the package crate is submitted and its accession assigned. Data submitted earlier keeps its own data
+file. Run again, it finds the data file it made and adds only the assays not yet linked to it.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="fair_metadata_integration.parameter_entry" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">parameter_entry</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="n">choices</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">section</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Return the parameter entry for one value: its type follows from the value, or from <em>choices</em>.</p>
+<p>With a <em>section</em>, the entry has that section_id, and a run's value is under it.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="fair_metadata_integration.plain_value" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">plain_value</span><span class="p">(</span><span class="n">value</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p><em>value</em> as YAML can write it: scalars as they are, anything else (e.g. a Path) as text.</p>
+<p>Mappings, lists and tuples keep their structure, with their items made plain.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="fair_metadata_integration.record_from_folder" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">record_from_folder</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">names</span><span class="o">=</span><span class="n">RECORD_FILE_NAMES</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>The SEEK record (e.g. an assay) the data at <em>path</em> belongs to, as a mapping of its 'url' and 'name', read
+from the record file next to it (see <code>find_record_file</code>); None if there is none.</p>
+<p>The file holds either the record as SEEK's JSON:API serves it, e.g.</p>
+<pre><code>curl -H "Accept: application/vnd.api+json" https://seek.famenl.org/assays/46 &gt; fame.json
+</code></pre>
+<p>or a mapping of its 'url' and optionally 'name' and 'description', or only its URL as a JSON string; or a list of
+those, for data that belongs to several records (then a list is returned). A crate does not read it: it
+packages the file as it is.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="fair_metadata_integration.suggest_records" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">suggest_records</span><span class="p">(</span><span class="n">base_url</span><span class="p">,</span> <span class="n">query</span><span class="p">,</span> <span class="n">types</span><span class="o">=</span><span class="p">(</span><span class="s1">'assays'</span><span class="p">,),</span> <span class="n">token</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">30</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Records in the SEEK at <em>base_url</em> that SEEK's search finds for <em>query</em> (e.g. a folder's or a sample's name),
+as mappings of their 'url', 'name' and 'type': suggestions, for a person to confirm. <em>types</em> limits them to
+those kinds (e.g. 'assays', 'studies', 'samples'); None or empty for all.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="fair_metadata_integration.validate_bilayers_config" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">validate_bilayers_config</span><span class="p">(</span><span class="n">config</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Convert <em>config</em> with biomero-schema's Bilayers adapter, if it is installed.</p>
+<p>The conversion validates the result as a BIOMERO workflow schema and raises if the
+config does not describe a valid workflow. Without biomero-schema, nothing is checked
+and None is returned.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="fair_metadata_integration.write_bilayers_config" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">write_bilayers_config</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">config</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Validate <em>config</em> where possible and write it to <em>path</em> as YAML; return <em>path</em>.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="fair_metadata_integration.write_parameters" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">write_parameters</span><span class="p">(</span><span class="n">dest_path</span><span class="p">,</span> <span class="n">values</span><span class="p">,</span> <span class="n">file_name</span><span class="o">=</span><span class="n">PARAMETERS_FILE_NAME</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Write the parameter values of a run to <em>file_name</em> in the folder <em>dest_path</em>; return its path.</p>
+<p><em>values</em> is a mapping of names to values, which can be grouped under keys of your own
+(e.g. by section); the path returned can be given to <code>create_ro_crate(parameters=...)</code>.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="fair_metadata_integration.write_record_file" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">write_record_file</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="n">folder</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">RECORD_FILE_NAMES</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">token</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">30</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Write the SEEK record at <em>url</em> (e.g. an assay), as SEEK's JSON:API serves it, to the record file <em>name</em> in
+<em>folder</em>, next to the source data; return its path. Reading it first checks the record is there.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="fair_metadata_integration.write_yaml" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">write_yaml</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Write <em>data</em> to <em>path</em> as YAML, keeping the order it is given in; return <em>path</em>.</p>
+<p>The folder of <em>path</em> is created if it does not exist.</p>
+
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": [], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
