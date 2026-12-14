@@ -4,7 +4,7 @@ import os
 import re
 from collections.abc import Mapping
 from pathlib import Path
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 from rocrate.model import ContextEntity
 
@@ -47,9 +47,9 @@ def add_investigation(crate, investigation, crate_path, add_data, run=None):
     paths, groups or URLs of its data, added with *add_data* unless the crate already describes them. Without a
     'path', a study or assay is a Dataset with a local id, so the crate's folder can stay flat.
 
-    An assay whose data the *run* used or made mentions the run. Each nested crate among an assay's data is part of
-    the assay's record: its root gets isPartOf the assay's 'url', in its own metadata file (see
-    :func:`stamp_part_of`).
+    An assay whose data the *run* used or made mentions the run. Each nested crate among an assay's data (or holding
+    it), and every crate nested in that one, is part of the assay's record: its root gets isPartOf the assay's 'url',
+    in its own metadata file (see :func:`stamp_part_of`).
     """
     check_investigation(investigation)
     root = crate.root_dataset
@@ -91,8 +91,8 @@ def add_assay(crate, assay, crate_path, add_data, run=None):
             entity.append_to('mentions', run)
     if assay.get('url'):
         for part in data:
-            folder = local_folder(part)
-            if folder is not None and is_nested_crate(folder) and Path(folder).resolve() != Path(crate_path).resolve():
+            folder = part_crate_folder(part, crate_path)
+            if folder is not None:
                 stamp_part_of(folder, assay['url'], assay.get('name'))
     return entity
 
@@ -320,10 +320,17 @@ def existing_entity(crate, item, crate_path):
     return crate.get(relative + ('/' if path.is_dir() else ''))
 
 
-def local_folder(entity):
-    """The local folder an entity was made from, or None."""
-    source = getattr(entity, 'source', None)
-    return source if source is not None and os.path.isdir(source) else None
+def part_crate_folder(part, crate_path):
+    """The folder of the crate an assay's data entity *part* is, or is in, other than the crate at *crate_path*;
+    or None. In the crate's folder that is the nearest nested crate holding it (e.g. the store whose labels are the
+    assay's data); outside it (data not in the package), only a folder that is a crate itself."""
+    from .preview import local_source
+    source = local_source(part)
+    if source is None or not os.path.exists(source):
+        return None
+    if Path(source).resolve().is_relative_to(Path(crate_path).resolve()):
+        return nested_crate_folder(source, crate_path)
+    return source if os.path.isdir(source) and is_nested_crate(source) else None
 
 
 def is_nested_crate(folder):
@@ -343,8 +350,24 @@ def nested_crate_folder(path, crate_path):
 
 
 def stamp_part_of(crate_folder, url, name=None):
-    """Make the crate in *crate_folder* part of the record at *url*: its root gets isPartOf the record, in its
-    ro-crate-metadata.json, and its preview (if any) is written again. Nothing else of it changes."""
+    """Make the crate in *crate_folder*, and every crate nested in it, part of the record at *url*: the root of each
+    gets isPartOf the record, in its ro-crate-metadata.json, and its preview (if any) is written again. Nothing else
+    of them changes. A nested crate is one the crate describes as a folder of its own with an
+    ro-crate-metadata.json (e.g. the OME-Zarr store a run wrote), and so on down: each points to the record itself,
+    as it may later be used without the crates around it."""
+    done = set()
+    pending = [Path(crate_folder).resolve()]
+    while pending:
+        folder = pending.pop(0)
+        if folder in done:
+            continue
+        done.add(folder)
+        pending.extend(stamp_crate(folder, url, name))
+
+
+def stamp_crate(crate_folder, url, name=None):
+    """Give the root of the crate in *crate_folder* isPartOf the record at *url* (unless it has it), writing its
+    preview again if it has one; return the folders of the crates nested in it."""
     metadata_path = os.path.join(crate_folder, METADATA_FILE_NAME)
     with open(metadata_path, encoding='utf-8') as file:
         metadata = json.load(file)
@@ -352,8 +375,9 @@ def stamp_part_of(crate_folder, url, name=None):
     descriptor = next(entity for entity in graph if entity.get('@id') == METADATA_FILE_NAME)
     root_id = descriptor['about']['@id']
     root = next(entity for entity in graph if entity.get('@id') == root_id)
+    nested = nested_crate_folders(crate_folder, graph, root_id)
     if url in {ref.get('@id') for ref in as_list(root.get('isPartOf')) if isinstance(ref, Mapping)}:
-        return
+        return nested
     root['isPartOf'] = as_list(root.get('isPartOf')) + [{'@id': url}]
     if len(root['isPartOf']) == 1:
         root['isPartOf'] = root['isPartOf'][0]
@@ -363,6 +387,25 @@ def stamp_part_of(crate_folder, url, name=None):
         json.dump(metadata, file, indent=4, ensure_ascii=False)
     if os.path.isfile(os.path.join(crate_folder, PREVIEW_FILE_NAME)):
         write_preview(crate_folder)
+    return nested
+
+
+def nested_crate_folders(crate_folder, graph, root_id='./'):
+    """The folders of the crates nested in the crate in *crate_folder*, from its *graph*: the folders it describes
+    (by a relative id) that have an ro-crate-metadata.json of their own. Only what the crate describes is looked at,
+    not every folder in it (an OME-Zarr store has many)."""
+    base = Path(crate_folder).resolve()
+    folders = []
+    for entity in graph:
+        identifier = entity.get('@id') or ''
+        if (identifier in (root_id, METADATA_FILE_NAME) or identifier.startswith('#')
+                or urlsplit(identifier).scheme):
+            continue
+        folder = (base / unquote(identifier)).resolve()
+        if folder != base and folder.is_relative_to(base) and folder.is_dir() and is_nested_crate(folder):
+            if folder not in folders:
+                folders.append(folder)
+    return folders
 
 
 def write_preview(crate_folder):

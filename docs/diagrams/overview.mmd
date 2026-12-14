@@ -1,0 +1,60 @@
+flowchart LR
+    %% What fair-metadata-integration takes in and writes: the crates of a
+    %% conversion and a run, and the package of a study. The order of the
+    %% arrows steers the layout. Icons are HTML, to give them Font Awesome's
+    %% fa-2x size, each on a line of its own (Mermaid sizes a label first).
+    SEEK[("<i class='fa fa-clipboard-list fa-2x'></i><br/>FAME / SEEK records<br/>investigation, studies, assays")]
+    subgraph DATA["`**Data folder**`"]
+        direction TB
+        SRC[("<i class='fa fa-microscope fa-2x'></i><br/>Source images")]
+        REC["<i class='fa fa-file-code fa-2x'></i><br/>fame.json<br/>the record of the data"]
+    end
+
+    subgraph TOOLS["`**Tools using FMI**`"]
+        direction TB
+        CONV["<i class='fa fa-right-left fa-2x'></i><br/>conversion<br/>biomero-converter,<br/>muvis-align"]
+        RUNT["<i class='fa fa-sliders fa-2x'></i><br/>workflow run<br/>fair-segmentation,<br/>Bilayers containers"]
+    end
+
+    subgraph FMI["`**fair-metadata-integration**`"]
+        direction TB
+        ZCR["<i class='fa fa-boxes-packing fa-2x'></i><br/>create_zarr_ro_crate"]
+        RCR["<i class='fa fa-boxes-packing fa-2x'></i><br/>create_ro_crate"]
+        PKGF["<i class='fa fa-boxes-packing fa-2x'></i><br/>create_ro_crate(investigation=...)<br/>investigation_from_seek"]
+    end
+
+    STORE[("<i class='fa fa-database fa-2x'></i><br/>OME-Zarr + RO-Crate<br/>acquisition, conversion,<br/>fame.json")]
+    RUN["<i class='fa fa-box-archive fa-2x'></i><br/>Run RO-Crate<br/>config, parameters,<br/>inputs, outputs, fame.json"]
+    PKG["<i class='fa fa-box-archive fa-2x'></i><br/>Package RO-Crate<br/>ISA investigation"]
+
+    SEEK -- "fmi record" --> REC
+    DATA -- "images,<br/>record" --> RUNT
+    DATA -- "images,<br/>record" --> CONV
+    RUNT -- "config, parameters,<br/>inputs, outputs" --> RCR
+    CONV -- "sources,<br/>acquisition metadata" --> ZCR
+    ZCR --> STORE
+    RCR --> RUN
+    SEEK -- "metadata,<br/>sameAs" --> PKGF
+    STORE -- "nested,<br/>isPartOf the assay" --> PKG
+    RUN -- "nested,<br/>isPartOf the assay" --> PKG
+    PKGF --> PKG
+
+    %% the records: blue; images and their metadata: orange; the run: brown; crates: green
+    linkStyle 0,7 stroke:#1565c0,stroke-width:3px,color:#0d47a1
+    linkStyle 1,2,4 stroke:#ef6c00,stroke-width:3px,color:#e65100
+    linkStyle 3 stroke:#795548,stroke-width:3px,color:#3e2723
+    linkStyle 5,6,8,9,10 stroke:#3faa4a,stroke-width:3px,color:#1b5e20
+
+    classDef data fill:#eceff1,stroke:#90a4ae,color:#263238
+    classDef nlbi fill:#e8f5e9,stroke:#3faa4a,stroke-width:3px,color:#1b5e20
+    classDef tool fill:#ffffff,stroke:#90a4ae,stroke-width:2px,color:#37474f
+    classDef record fill:#e8f1fb,stroke:#2a6f97,stroke-width:2px,color:#1b3a4f
+
+    class SRC,STORE,RUN,PKG data
+    class SEEK,REC record
+    class ZCR,RCR,PKGF nlbi
+    class CONV,RUNT tool
+
+    style DATA fill:#f5f5f5,stroke:#546e7a,stroke-width:2px,color:#263238
+    style TOOLS fill:#f5f5f5,stroke:#546e7a,stroke-width:2px,color:#263238
+    style FMI fill:#f1f8f2,stroke:#3faa4a,stroke-width:3px,color:#1b5e20

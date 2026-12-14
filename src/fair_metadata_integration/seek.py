@@ -7,7 +7,7 @@ import os
 import re
 import warnings
 from collections.abc import Mapping
-from urllib.parse import quote, urlencode, urljoin, urlsplit
+from urllib.parse import quote, unquote, urlencode, urljoin, urlsplit
 from urllib.request import Request, urlopen
 
 from .licenses import COMMON_LICENSES
@@ -343,7 +343,8 @@ FAME_ASSAY_FIELDS = {
 def crate_acquisition(store):
     """What the crate of the OME-Zarr *store* says of its acquisition: the 'instrument' (its name) and, from the
     store's first image, its 'pixels_x_y' (e.g. '2048 x 2048'), 'z_stacks', 'channels' and 'timepoints' (those
-    known); and the 'record' the store is part of, if it says."""
+    known); and the 'record' the store is part of, if it says: its isPartOf, else the record file packaged in it
+    (see :func:`packaged_record`)."""
     from pathlib import Path
 
     from .preview import ome_zarr_details
@@ -355,6 +356,10 @@ def crate_acquisition(store):
                                           else [root.get('isPartOf')]) if isinstance(ref, Mapping)]
     if part_of:
         values['record'] = part_of[0]
+    else:
+        record = packaged_record(store, graph, root)
+        if record:
+            values['record'] = record
     instrument = ((graph.get('#acquisition') or {}).get('instrument') or {})
     instrument = graph.get(instrument.get('@id'), {}) if isinstance(instrument, Mapping) else {}
     if instrument.get('name'):
@@ -372,9 +377,35 @@ def crate_acquisition(store):
     return values
 
 
+def packaged_record(crate_folder, graph, root):
+    """The URL of the record named by the record file packaged in the crate in *crate_folder* (a fame.json or
+    seek.json about its root, e.g. fame-2.json when there were several), from its *graph* (by id); None if there is
+    none or it names none. With several records, the first."""
+    names = '|'.join(re.escape(os.path.splitext(name)[0]) for name in RECORD_FILE_NAMES)
+    pattern = re.compile(rf'({names})(-\d+)?\.json')
+    root_id = root.get('@id')
+    for identifier, entity in graph.items():
+        about = entity.get('about')
+        if not pattern.fullmatch(os.path.basename(identifier)) or not isinstance(about, Mapping) \
+                or about.get('@id') != root_id:
+            continue
+        path = os.path.join(crate_folder, unquote(identifier))
+        try:
+            with open(path, encoding='utf-8') as file:
+                records = read_record_reference(json.load(file))
+        except (OSError, ValueError) as error:
+            warnings.warn(f'{path}: {error}')
+            continue
+        records = records if isinstance(records, list) else [records]
+        if records and records[0].get('url'):
+            return records[0]['url']
+    return None
+
+
 def ingest_crate(store, token, record=None, fields=FAME_ASSAY_FIELDS, timeout=30, dry_run=False):
-    """Fill in, in the SEEK assay *record* (by default the record the store's crate is part of), the acquisition
-    metadata the crate of the OME-Zarr *store* holds (see :func:`crate_acquisition`); return what was filled in.
+    """Fill in, in the SEEK assay *record* (by default the record the store's crate is part of, or else the one its
+    packaged record file names), the acquisition metadata the crate of the OME-Zarr *store* holds (see
+    :func:`crate_acquisition`); return what was filled in.
 
     An interim step, until SEEK reads ISA RO-Crates itself. It writes the assay's extended metadata, in the
     attributes *fields* names (by default FAME's assay metadata), and only those left empty: what was entered in
@@ -384,7 +415,8 @@ def ingest_crate(store, token, record=None, fields=FAME_ASSAY_FIELDS, timeout=30
     values = crate_acquisition(store)
     record = record or values.get('record')
     if not record:
-        raise ValueError(f'No SEEK record to fill in: {store} is not part of one, and none was given')
+        raise ValueError(f'No SEEK record to fill in: {store} is not part of one, has no record file, '
+                         'and none was given')
     assay = read_record(record, token, timeout)
     extended = (assay.get('attributes') or {}).get('extended_attributes') or {}
     attribute_map = json.loads(json.dumps(extended.get('attribute_map') or {}))

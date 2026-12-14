@@ -2,24 +2,24 @@ flowchart LR
     subgraph ISA["① ISA metadata · FAME · manual"]
         direction TB
         I1["<b>Investigation</b><br/><i>title · people · funding · licence</i>"]
-        I2["<b>Study</b><br/><i>description · samples · preparation</i>"]
-        I3["<b>Assay</b><br/><i>imaging method</i>"]
+        I2["<b>Study</b><br/><i>description · people · publications</i>"]
+        I3["<b>Assay</b><br/><i>samples · preparation · imaging method</i>"]
         I1 --> I2 --> I3
     end
 
-    subgraph ACQ["② Acquisition / imaging metadata"]
+    subgraph ACQ["② Conversion · acquisition metadata"]
         direction TB
         A1["<b>Source image files</b><br/><i>microscope formats</i>"]
-        A2["<b>OME-Zarr RO-Crate</b><br/><i>instrument · channels · pixel sizes<br/>· conversion</i>"]
+        A2["<b>OME-Zarr store + RO-Crate</b><br/><i>instrument · time · conversion<br/>(pixel sizes · channels in the store)</i>"]
         A1 -- "converted" --> A2
     end
 
-    subgraph WF["②c Workflow metadata · optional"]
+    subgraph WF["②c Processing · optional"]
         direction TB
         W1["<b>Run RO-Crate</b><br/><i>tool · version · parameters<br/>· inputs and outputs</i>"]
     end
 
-    subgraph PKG["③ Packaged RO-Crate"]
+    subgraph PKG["③ Package RO-Crate"]
         direction TB
         P1["<b>ISA</b><br/><i>investigation · studies · assays</i>"]
         P2["<b>Imaging</b><br/><i>OME-Zarr crates</i>"]
@@ -30,13 +30,14 @@ flowchart LR
     BIA[("<b>④ BioImage Archive</b><br/><i>study, its REMBI derived<br/>from the crate</i>")]
 
     ISA -- "link to its record" --> ACQ
+    ISA -- "link to its record" --> WF
     ACQ -- "processed" --> WF
     ISA -- "copied in" --> PKG
     ACQ -- "included" --> PKG
     WF -- "included" --> PKG
     PKG -- "submitted as it is" --> BIA
     ISA -. "⑤ archive link,<br/>added to FAME" .- BIA
-    ISA -. "②b interim ingest<br/>from the crates" .- ACQ
+    ISA -. "②b interim ingest<br/>into FAME, from the crates" .- ACQ
 
     classDef isa fill:#e8f1fb,stroke:#2a6f97,color:#1b3a4f
     classDef acq fill:#f3f0fa,stroke:#7a5fb0,color:#35255a
