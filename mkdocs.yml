@@ -1,0 +1,73 @@
+site_name: fair-metadata-integration
+site_url: https://nl-bioimaging.github.io/fair-metadata-integration/
+site_description: FAIR metadata for bioimaging data and its processing, as RO-Crates
+
+repo_name: fair-metadata-integration
+repo_url: https://github.com/NL-BioImaging/fair-metadata-integration
+
+# with `mkdocs build --strict` (see the docs workflow) these warnings become errors, so a
+# dead cross-page link or a renamed heading someone still links to fails the build
+validation:
+  omitted_files: warn
+  absolute_links: warn
+  unrecognized_links: warn
+  anchors: warn
+
+# the pages include their parts of the README, so the README stays the one source; the
+# design doc and its detailed diagrams are left out of the site for now
+exclude_docs: |
+  fair-metadata-integration.md
+  archive/
+  diagrams/metadata-flow.*
+  diagrams/render_mermaid.py
+
+# the docstrings refer to each other as Sphinx roles (:func:`name`): show those as code
+hooks:
+  - docs_hooks.py
+
+plugins:
+  - search
+  - include-markdown
+  - mkdocstrings:
+      default_handler: python
+      handlers:
+        python:
+          paths: [src]
+          options:
+            # the package's public functions, as it exports them; not every helper of its modules
+            show_submodules: false
+            show_source: false
+            docstring_style: sphinx
+
+markdown_extensions:
+  # the README indents a list item's further paragraphs and code by 2 spaces, as GitHub reads them
+  - mdx_truly_sane_lists:
+      nested_indent: 2
+      truly_sane: true
+  - admonition
+  - pymdownx.superfences
+
+nav:
+  - Home: index.md
+  - usage.md
+  - API reference: api.md
+  - development.md
+
+theme:
+  name: material
+  palette:
+    # 'auto' with a toggle: follow the OS by default, let the reader override it
+    - media: "(prefers-color-scheme)"
+      toggle:
+        icon: material/brightness-auto
+        name: Switch to light mode
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: material/brightness-4
+        name: Switch to system preference

@@ -36,6 +36,7 @@ test = ["pytest>=7.0"]
 [project.urls]
 Homepage = "https://github.com/NL-BioImaging/fair-metadata-integration"
 Repository = "https://github.com/NL-BioImaging/fair-metadata-integration"
+Documentation = "https://nl-bioimaging.github.io/fair-metadata-integration/"
 
 [tool.setuptools_scm]
 # PyPI and TestPyPI reject local versions ("+g<hash>"), so untagged builds

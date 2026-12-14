@@ -9,17 +9,14 @@ an `ro-crate-metadata.json` describing the run, alongside the files it
 describes (only the workflow specification, parameters and metadata files are
 copied in; see below).
 
-![What fair-metadata-integration takes in and writes: build_ro_crate makes the base crate from the ISA metadata;
-create_zarr_ro_crate adds the source images and their acquisition metadata to it for an OME-Zarr store's RO-Crate,
-and create_ro_crate adds a workflow run for a run's RO-Crate or, with an investigation, the package RO-Crate that holds
-the others nested](docs/diagrams/overview.png)
+![What fair-metadata-integration takes in and writes](docs/diagrams/overview.png)
 
 Both functions start from the crate `build_ro_crate` makes, with the ISA metadata, the licence and the record file,
 and add their own part: `create_zarr_ro_crate` the images and their acquisition, `create_ro_crate` the workflow run
 or, given an investigation, the package of a study. The colours are the kinds of metadata: ISA (blue), acquisition
 (purple), workflow (gold), the image data (orange) and the crates (green). The diagram's source is
 [docs/diagrams/overview.mmd](docs/diagrams/overview.mmd); how the metadata of a study flows between its ISA records,
-the crates and its archive submission is in [docs/fair-metadata-integration.md](docs/fair-metadata-integration.md).
+the crates and its archive submission is in [docs/fair-metadata-integration.md](https://github.com/NL-BioImaging/fair-metadata-integration/blob/main/docs/fair-metadata-integration.md).
 
 ## Installation
 
@@ -55,6 +52,7 @@ create_ro_crate(
   `dict` of its `name`, `paths` and optionally `description`, in place of a
   path. See [Groups of files](#groups-of-files). Data on the web is given by its
   URL; see [Data on the web](#data-on-the-web).
+
 - `metadata_paths` — further files describing the data
   (typically text: JSON, YAML, XML, CSV). They are part of the crate,
   and copied into its root when outside `dest_path`.
@@ -73,6 +71,7 @@ create_ro_crate(
 
   Every value is kept; values at no entry of `config.yaml` are listed in one
   warning (e.g. `registration.tiling`).
+
 - `copy_inputs`, `copy_outputs` — copy the inputs, or the outputs, into the crate
   root when they are outside `dest_path` (default `False`: referenced, see below).
 - `gen_preview` — write an `ro-crate-preview.html` alongside the metadata
@@ -253,7 +252,7 @@ create_ro_crate("package", investigation=investigation,
 `create_ro_crate` warns about files in the crate's folder that the crate does
 not describe, e.g. results that were not given as outputs (not for a crate in an
 OME-Zarr store). See
-[docs/fair-metadata-integration.md](docs/fair-metadata-integration.md) for the design.
+[docs/fair-metadata-integration.md](https://github.com/NL-BioImaging/fair-metadata-integration/blob/main/docs/fair-metadata-integration.md) for the design.
 
 ### Helpers for writing a run's files
 
@@ -595,8 +594,8 @@ pytest
 ```
 
 The design and plan are in
-[docs/fair-metadata-integration.md](docs/fair-metadata-integration.md): the
-metadata flow from planning in SEEK (FAME) to a BioImage Archive submission,
+[docs/fair-metadata-integration.md](https://github.com/NL-BioImaging/fair-metadata-integration/blob/main/docs/fair-metadata-integration.md):
+the metadata flow from planning in SEEK (FAME) to a BioImage Archive submission,
 the packaging of a study as one ISA RO-Crate, and the to-do list.
 
 To inspect an example crate (OME-Zarr input, OME-Zarr and CellProfiler CSV
@@ -607,6 +606,16 @@ a script to write it to a folder of your choice instead:
 ```bash
 pytest -s -k test_example_crate
 python tests/test_metadata_integration.py [folder]
+```
+
+The [documentation site](https://nl-bioimaging.github.io/fair-metadata-integration/) is built with MkDocs from
+this README: each page in `docs/` includes its part of it (the design doc and its diagrams are not on the site), and
+the API reference comes from the docstrings. The *docs* workflow builds it on every pull request and deploys it from
+`main`. To build and view it locally:
+
+```bash
+pip install -r docs/requirements.txt
+mkdocs serve
 ```
 
 ### Releasing
@@ -625,6 +634,7 @@ to bump in `pyproject.toml`.
 PyPI never accepts the same version twice. If a release fails after uploading,
 release a new version rather than reusing the tag.
 
+<!-- docs site: the home page ends with what follows -->
 ## Use of AI
 
 Generative AI coding assistants were used in developing this software, including tests and documentation.
