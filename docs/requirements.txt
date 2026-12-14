@@ -2,4 +2,3 @@ mkdocs
 mkdocs-material
 mkdocstrings[python]
 mkdocs-include-markdown-plugin
-mdx_truly_sane_lists
