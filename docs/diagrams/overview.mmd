@@ -5,7 +5,7 @@ flowchart LR
     %% metadata-flow diagram. The order of the arrows steers the layout. Icons
     %% are HTML, to give them Font Awesome's fa-2x size, each on a line of its
     %% own (Mermaid sizes a label first).
-    ISA[("<i class='fa fa-clipboard-list fa-2x'></i><br/><b>ISA metadata</b><br/>investigation, studies,<br/>assays · people, licence<br/>samples, protocols<br/><i>e.g. in FAIRDOM SEEK</i>")]
+    ISA[("<i class='fa fa-clipboard-list fa-2x'></i><br/><b>ISA metadata</b><br/>investigation, studies,<br/>assays · people, licence<br/>samples, protocols")]
 
     subgraph DATA["`**Data folder**`"]
         direction TB
@@ -13,11 +13,7 @@ flowchart LR
         REC["<i class='fa fa-file-code fa-2x'></i><br/><b>ISA record file</b><br/>the record of the data"]
     end
 
-    subgraph TOOLS["`**Tools using FMI**`"]
-        direction TB
-        CONV["<i class='fa fa-right-left fa-2x'></i><br/><b>Conversion</b><br/>e.g. biomero-converter,<br/>muvis-align"]
-        RUNT["<i class='fa fa-sliders fa-2x'></i><br/><b>Workflow run</b><br/>e.g. fair-segmentation,<br/>Bilayers containers"]
-    end
+    WFL["<i class='fa fa-sliders fa-2x'></i><br/><b>Workflow run</b><br/>config · parameters<br/>outputs"]
 
     subgraph FMI["`**fair-metadata-integration**`"]
         direction TB
@@ -31,41 +27,37 @@ flowchart LR
     PKG["<i class='fa fa-box-archive fa-2x'></i><br/><b>Package RO-Crate</b><br/>ISA investigation,<br/>its stores and runs nested"]
 
     ISA -- "the record<br/>(fmi record)" --> REC
-    DATA -- "images,<br/>record" --> RUNT
-    DATA -- "images,<br/>record" --> CONV
-    RUNT -- "workflow config,<br/>parameters, outputs" --> RCR
-    CONV -- "acquisition<br/>metadata" --> ZCR
+    DATA -- "images,<br/>acquisition<br/>metadata,<br/>record" --> ZCR
+    DATA -- "inputs,<br/>record" --> RCR
+    WFL -- "workflow config,<br/>parameters, outputs" --> RCR
     ZCR --> STORE
     RCR --> RUN
-    ISA -- "ISA metadata<br/>(investigation_from_seek)" --> PKGF
+    ISA -- "ISA metadata" --> PKGF
     STORE -- "nested,<br/>isPartOf the assay" --> PKG
     RUN -- "nested,<br/>isPartOf the assay" --> PKG
     PKGF --> PKG
 
-    linkStyle 0,7 stroke:#2a6f97,stroke-width:3px,color:#1b3a4f
-    linkStyle 1,2 stroke:#ef6c00,stroke-width:3px,color:#e65100
+    linkStyle 0,6 stroke:#2a6f97,stroke-width:3px,color:#1b3a4f
+    linkStyle 1 stroke:#7a5fb0,stroke-width:3px,color:#35255a
+    linkStyle 2 stroke:#ef6c00,stroke-width:3px,color:#e65100
     linkStyle 3 stroke:#b08a1e,stroke-width:3px,color:#4d3c08
-    linkStyle 4 stroke:#7a5fb0,stroke-width:3px,color:#35255a
-    linkStyle 5 stroke:#7a5fb0,stroke-width:3px
-    linkStyle 6 stroke:#b08a1e,stroke-width:3px
-    linkStyle 8,9,10 stroke:#3c8c4a,stroke-width:3px,color:#1f4a27
+    linkStyle 4 stroke:#7a5fb0,stroke-width:3px
+    linkStyle 5 stroke:#b08a1e,stroke-width:3px
+    linkStyle 7,8,9 stroke:#3c8c4a,stroke-width:3px,color:#1f4a27
 
     classDef isa fill:#e8f1fb,stroke:#2a6f97,stroke-width:2px,color:#1b3a4f
     classDef acq fill:#f3f0fa,stroke:#7a5fb0,stroke-width:2px,color:#35255a
     classDef wf fill:#fff8e6,stroke:#b08a1e,stroke-width:2px,color:#4d3c08
     classDef pkg fill:#eef7ee,stroke:#3c8c4a,stroke-width:2px,color:#1f4a27
     classDef data fill:#fff3e8,stroke:#ef6c00,stroke-width:2px,color:#5a3208
-    classDef tool fill:#ffffff,stroke:#90a4ae,stroke-width:2px,color:#37474f
     classDef nlbi fill:#e8f5e9,stroke:#3faa4a,stroke-width:2px,color:#1b5e20
 
     class ISA,REC isa
     class SRC data
     class STORE acq
-    class RUN wf
+    class RUN,WFL wf
     class PKG pkg
-    class CONV,RUNT tool
     class ZCR,RCR,PKGF nlbi
 
     style DATA fill:#fafafa,stroke:#546e7a,stroke-width:2px,color:#263238
-    style TOOLS fill:#f5f5f5,stroke:#546e7a,stroke-width:2px,color:#263238
     style FMI fill:#f1f8f2,stroke:#3faa4a,stroke-width:3px,color:#1b5e20
