@@ -1,5 +1,7 @@
 # fair-metadata-integration
 
+<img src="https://raw.githubusercontent.com/NL-BioImaging/fair-metadata-integration/main/docs/images/fmi-logo.png" alt="fair-metadata-integration logo" width="120" align="right">
+
 Integrate and package all metadata into RO-Crate, linking to other metadata files.
 
 Given a [Bilayers](https://github.com/bilayer-containers/bilayers) workflow

@@ -52,6 +52,9 @@ nav:
 
 theme:
   name: material
+  # white, to show on the coloured header; the README and site pages use the black original
+  logo: images/fmi-logo-white.png
+  favicon: images/fmi-logo32.png
   palette:
     # 'auto' with a toggle: follow the OS by default, let the reader override it
     - media: "(prefers-color-scheme)"
