@@ -503,6 +503,10 @@ a script to write it to a folder of your choice instead:</p>
 <div class="highlight"><pre><span></span><code>pytest<span class="w"> </span>-s<span class="w"> </span>-k<span class="w"> </span>test_example_crate
 python<span class="w"> </span>tests/test_metadata_integration.py<span class="w"> </span><span class="o">[</span>folder<span class="o">]</span>
 </code></pre></div>
+<p>For coding agents working on FMI itself,
+<a href="https://github.com/NL-BioImaging/fair-metadata-integration/blob/main/AGENTS.md">AGENTS.md</a> holds the conventions to
+follow, and the <code>fmi-change-round</code> skill in <code>.claude/skills/</code> the steps of a change: checking the tools that use FMI
+against a branch, the docs, the diagrams and a release. Claude Code picks both up when it works in a checkout.</p>
 <p>The <a href="https://nl-bioimaging.github.io/fair-metadata-integration/">documentation site</a> is built with MkDocs from
 this README: each page in <code>docs/</code> includes its part of it (the design doc and its diagrams are not on the site), and
 the API reference comes from the docstrings. The <em>docs</em> workflow builds it on every pull request and deploys it from

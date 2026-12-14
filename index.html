@@ -561,10 +561,11 @@ an <code>ro-crate-metadata.json</code> describing the run, alongside the files i
 describes (only the workflow specification, parameters and metadata files are
 copied in; see below).</p>
 <p><img alt="What fair-metadata-integration takes in and writes" src="diagrams/overview.png" /></p>
-<p>Both functions start from the crate <code>build_ro_crate</code> makes, with the ISA metadata, the licence and the record file,
-and add their own part: <code>create_zarr_ro_crate</code> the images and their acquisition, <code>create_ro_crate</code> the workflow run
-or, given an investigation, the package of a study. The colours are the kinds of metadata: ISA (blue), acquisition
-(purple), workflow (gold), the image data (orange) and the crates (green). The diagram's source is
+<p>Both functions start from the crate that <code>build_ro_crate</code>, an internal step they share, makes with the ISA metadata,
+the licence and the record file, and add their own part: <code>create_zarr_ro_crate</code> the images and their acquisition,
+<code>create_ro_crate</code> the workflow run or, given an investigation, the package of a study. The colours are the kinds of
+metadata: ISA (blue), acquisition (purple), workflow (gold), the image data (orange) and the crates (green). The
+diagram's source is
 <a href="diagrams/overview.mmd">docs/diagrams/overview.mmd</a>; how the metadata of a study flows between its ISA records,
 the crates and its archive submission is in <a href="https://github.com/NL-BioImaging/fair-metadata-integration/blob/main/docs/fair-metadata-integration.md">docs/fair-metadata-integration.md</a>.</p>
 <h2 id="installation">Installation</h2>
