@@ -4,8 +4,9 @@
 
 writes docs/diagrams/metadata-flow.png next to it (or the path given with --output).
 
-Needs no Node or Mermaid CLI: the browser loads mermaid.js from the jsDelivr CDN (only the
-library is downloaded; the diagram stays local) and takes a screenshot, which is then cropped
+Needs no Node or Mermaid CLI: the browser loads mermaid.js from the jsDelivr CDN, and Font
+Awesome (for icons written as <i class='fa fa-...'>) from cdnjs (only the libraries are
+downloaded; the diagram stays local) and takes a screenshot, which is then cropped
 to the diagram. Needs Pillow for the cropping, and Edge or Chrome (or --browser).
 """
 import argparse
@@ -27,6 +28,7 @@ BROWSERS = [
 ]
 PAGE = """<!DOCTYPE html>
 <html><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 <style>body {{ margin: 0; padding: 24px; background: #fff; font-family: "Segoe UI", Arial, sans-serif; }}</style>
 </head><body>
 <pre class="mermaid">{diagram}</pre>
