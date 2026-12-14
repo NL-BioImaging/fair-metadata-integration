@@ -460,11 +460,12 @@ needs Pillow, and loads mermaid.js from a CDN):
 python docs/diagrams/render_mermaid.py docs/diagrams/metadata-flow.mmd
 ```
 
-The README's simpler overview, [`diagrams/overview.mmd`](diagrams/overview.mmd), is rendered the same way, in a
-larger window (its icons are Font Awesome's, which the script loads too):
+The README's simpler overview, [`diagrams/overview.mmd`](diagrams/overview.mmd), shows what the package takes in
+and writes, by the kind of metadata in this diagram's colours, without the archive. It is rendered the same way, in
+a larger window (its icons are Font Awesome's, which the script loads too):
 
 ```bash
-python docs/diagrams/render_mermaid.py docs/diagrams/overview.mmd --width 2400 --height 1400
+python docs/diagrams/render_mermaid.py docs/diagrams/overview.mmd --width 2600 --height 1500
 ```
 
 The earlier version of the linking note, with its table and diagram, is in

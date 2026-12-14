@@ -9,12 +9,14 @@ an `ro-crate-metadata.json` describing the run, alongside the files it
 describes (only the workflow specification, parameters and metadata files are
 copied in; see below).
 
-![What fair-metadata-integration takes in and writes: the source images and their FAME record go through a
-conversion or a workflow run into an OME-Zarr store's RO-Crate and a run's RO-Crate, which a package RO-Crate of the
-study, from the FAME / SEEK records, holds as nested crates](docs/diagrams/overview.png)
+![What fair-metadata-integration takes in and writes, by the kind of metadata: the source images and the ISA
+record file next to them go through a conversion or a workflow run into an OME-Zarr store's RO-Crate (acquisition
+metadata) and a run's RO-Crate (workflow metadata), which a package RO-Crate of the study, from the ISA metadata,
+holds as nested crates](docs/diagrams/overview.png)
 
-The diagram's source is [docs/diagrams/overview.mmd](docs/diagrams/overview.mmd); how the metadata of a study flows
-between FAME, the crates and its archive submission is in
+The colours are the kinds of metadata: ISA (blue), acquisition (purple), workflow (gold), the image data (orange) and
+the crates (green). The diagram's source is [docs/diagrams/overview.mmd](docs/diagrams/overview.mmd); how the
+metadata of a study flows between its ISA records (e.g. in FAIRDOM SEEK), the crates and its archive submission is in
 [docs/fair-metadata-integration.md](docs/fair-metadata-integration.md).
 
 ## Installation
