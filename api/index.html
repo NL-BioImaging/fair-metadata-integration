@@ -1417,10 +1417,11 @@ packages the file as it is.</p>
 
         <p>Render a crate's ro-crate-preview.html to high-resolution PNGs, one per part of the page, e.g. to place on
 slides. Returns the paths of the PNGs written.</p>
-<p>The parts are the root dataset with the folders (such as OME-Zarr stores), the other files, and the contextual
-entities: <code>ro-crate-preview-1-root-and-folders.png</code>, <code>ro-crate-preview-2-files.png</code> and
-<code>ro-crate-preview-3-contextual-entities.png</code> in <em>dest_path</em> (created if needed), leaving out a part with
-nothing in it. Write them outside the crate's folder, or the crate holds files its metadata does not describe.</p>
+<p>The parts are the root dataset with the run's inputs and the folders (such as OME-Zarr stores), the other files,
+and the contextual entities: <code>ro-crate-preview-1-root-inputs-and-folders.png</code>,
+<code>ro-crate-preview-2-files.png</code> and <code>ro-crate-preview-3-contextual-entities.png</code> in <em>dest_path</em> (created if
+needed), leaving out a part with nothing in it. Write them outside the crate's folder, or the crate holds files
+its metadata does not describe.</p>
 <p><em>scale</em> is the number of pixels per CSS pixel (3: about 290 dpi on a slide), lowered for a part too tall for
 the browser to capture at it; <em>width</em> is the width of the page in CSS pixels. <em>browser</em> is the path of a
 Chromium-based browser (Edge, Chrome or Chromium), by default the one found on the PATH or in its usual folder.</p>
