@@ -4,6 +4,7 @@ from .files import PARAMETERS_FILE_NAME, WORKFLOW_CONFIG_NAME, plain_value, writ
 from .isa import ISA_PROFILE
 from .licenses import COMMON_LICENSES, DEFAULT_LICENSE
 from .metadata_integration import create_ro_crate, create_zarr_ro_crate, get_ome_zarr_version
+from .preview_render import render_preview
 from .seek import (RECORD_FILE_NAMES, crate_acquisition, find_record_file, ingest_crate, investigation_from_seek,
                    link_submission, record_from_folder, suggest_records, write_record_file)
 
@@ -14,6 +15,7 @@ __all__ = [
     "create_ro_crate",
     "create_zarr_ro_crate",
     "get_ome_zarr_version",
+    "render_preview",
     "investigation_from_seek",
     "record_from_folder",
     "find_record_file",
