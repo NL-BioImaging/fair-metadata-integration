@@ -643,6 +643,17 @@ class TestPreview:
         sections = re.findall(r'<section class="entity" id="([^"]+)"', files)
         assert sections == ["tile.tif", "tile.ome.zarr", "tile.ome.zarr-labels-mito", "mito_measurements.csv",
                             "config.yaml", "parameters.yaml", "README.md"]
+        # each says what it is to the run, from the run's object, result and instrument, linking to the run
+        def meta(anchor):
+            return re.search(rf'<section class="entity" id="{anchor}">.*?<p class="meta">(.*?)</p>', files,
+                             flags=re.DOTALL).group(1)
+        of_run = ' of <a href="#run">Run of config.yaml</a>'
+        assert 'input (<a href="http://schema.org/object"' in meta("tile.tif") and of_run in meta("tile.tif")
+        assert 'output (<a href="http://schema.org/result"' in meta("tile.ome.zarr-labels-mito")
+        assert 'output (<a href="http://schema.org/result"' in meta("mito_measurements.csv")
+        assert 'workflow (<a href="http://schema.org/instrument"' in meta("config.yaml")
+        # the store only holds the output, and the parameters are about the run rather than in a role of it
+        assert " of <a" not in meta("tile.ome.zarr") and " of <a" not in meta("parameters.yaml")
         # the root's hasPart in the order of the run too: the input before the outputs
         root_parts = [ref["@id"] for ref in TestCreateRoCrate._read_entities(dest)["./"]["hasPart"]]
         assert root_parts.index("#tile.tif") < root_parts.index("mito_measurements.csv")

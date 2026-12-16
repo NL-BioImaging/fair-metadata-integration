@@ -382,8 +382,11 @@ which copies its URL. That button is the page's only script, which is only
 there when such data is, and the page works the same without it.
 Files and folders are listed in the order of the run: its inputs, its outputs,
 the workflow and the parameters file, then the rest (a folder holding one of
-them, such as the OME-Zarr store of a label image, comes just before it). They
-also get a summary of their content:
+them, such as the OME-Zarr store of a label image, comes just before it). Each
+says what it is to the run, from the run's own properties as the Process Run
+Crate profile uses them: *input* (the run's `object`), *output* (its `result`)
+or *workflow* (its `instrument`), linking to the run. They also get a summary
+of their content:
 
 - CSV and TSV files: number of rows and columns, and the column names (with
   their types, for CellProfiler's `# header` line).
