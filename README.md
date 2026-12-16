@@ -380,7 +380,13 @@ produced; external URIs, types and property names link to their
 definitions. One click selects a URL; data on the web also gets a copy icon,
 which copies its URL. That button is the page's only script, which is only
 there when such data is, and the page works the same without it.
-Files and folders also get a summary of their content:
+Files and folders are listed in the order of the run: its inputs, its outputs,
+the workflow and the parameters file, then the rest (a folder holding one of
+them, such as the OME-Zarr store of a label image, comes just before it). Each
+says what it is to the run, from the run's own properties as the Process Run
+Crate profile uses them: *input* (the run's `object`), *output* (its `result`)
+or *workflow* (its `instrument`), linking to the run. They also get a summary
+of their content:
 
 - CSV and TSV files: number of rows and columns, and the column names (with
   their types, for CellProfiler's `# header` line).
@@ -402,8 +408,8 @@ dataset, and is not part of the root dataset's `hasPart`.
 
 To show a crate on slides, `render_preview(crate, dest)` renders its preview to
 three high-resolution PNGs in `dest`, one per part of the page:
-`ro-crate-preview-1-root-and-folders.png` (the root dataset, any studies and
-assays, and the folders, such as OME-Zarr stores),
+`ro-crate-preview-1-root-inputs-and-folders.png` (the root dataset, any studies
+and assays, the run's inputs, and the folders, such as OME-Zarr stores),
 `ro-crate-preview-2-files.png` (the other files) and
 `ro-crate-preview-3-contextual-entities.png`; a part with nothing in it is left
 out. The page is shown in light colours with every collapsed part open. Write

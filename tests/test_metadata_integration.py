@@ -614,7 +614,50 @@ class TestCreateRoCrate:
         return {entity["@id"] for entity in metadata["@graph"]}
 
 
+def make_segmentation_crate(tmp_path: Path) -> Path:
+    """A segmentation's crate, as fair-segmentation writes it: a TIFF input outside the crate, and as outputs the
+    label image in an OME-Zarr store with its own crate, and a CSV of measurements."""
+    from fair_metadata_integration import create_zarr_ro_crate
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    raw = tmp_path / "tile.tif"
+    raw.write_bytes(b"II*\x00tile")
+    dest = tmp_path / "output"
+    store = make_ome_zarr_v3(dest / "tile.ome.zarr")
+    create_zarr_ro_crate(store)
+    labels = store / "labels" / "mito"
+    write_json(labels / "zarr.json", {"zarr_format": 3, "node_type": "group"})
+    table = dest / "mito_measurements.csv"
+    table.write_text("label,area\n1,42\n")
+    create_ro_crate(dest, make_bilayers_config(tmp_path), [raw], [labels, table], parameters={"model": "MitoNet_v1"})
+    return dest
+
+
 class TestPreview:
+    def test_preview_follows_the_run(self, tmp_path):
+        """Files and folders in the order of the run: input, outputs (the store just before its label image), the
+        workflow and its parameters, then the rest."""
+        dest = make_segmentation_crate(tmp_path)
+        page = (dest / "ro-crate-preview.html").read_text(encoding="utf-8")
+        files = page.split("<h2>Files and folders</h2>")[1].split("<h2>")[0]
+
+        sections = re.findall(r'<section class="entity" id="([^"]+)"', files)
+        assert sections == ["tile.tif", "tile.ome.zarr", "tile.ome.zarr-labels-mito", "mito_measurements.csv",
+                            "config.yaml", "parameters.yaml", "README.md"]
+        # each says what it is to the run, from the run's object, result and instrument, linking to the run
+        def meta(anchor):
+            return re.search(rf'<section class="entity" id="{anchor}">.*?<p class="meta">(.*?)</p>', files,
+                             flags=re.DOTALL).group(1)
+        of_run = ' of <a href="#run">Run of config.yaml</a>'
+        assert 'input (<a href="http://schema.org/object"' in meta("tile.tif") and of_run in meta("tile.tif")
+        assert 'output (<a href="http://schema.org/result"' in meta("tile.ome.zarr-labels-mito")
+        assert 'output (<a href="http://schema.org/result"' in meta("mito_measurements.csv")
+        assert 'workflow (<a href="http://schema.org/instrument"' in meta("config.yaml")
+        # the store only holds the output, and the parameters are about the run rather than in a role of it
+        assert " of <a" not in meta("tile.ome.zarr") and " of <a" not in meta("parameters.yaml")
+        # the root's hasPart in the order of the run too: the input before the outputs
+        root_parts = [ref["@id"] for ref in TestCreateRoCrate._read_entities(dest)["./"]["hasPart"]]
+        assert root_parts.index("#tile.tif") < root_parts.index("mito_measurements.csv")
+
     def test_preview_is_written_and_not_part_of_the_payload(self, tmp_path):
         dest = self._make_crate(tmp_path, make_ome_zarr_v2(tmp_path / "input.ome.zarr"))
 

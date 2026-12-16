@@ -69,10 +69,13 @@ class CratePreview(Preview):
         views = self._views(anchors)
         terms = crate.metadata.extra_terms
 
+        roles = run_roles(entities)
+
         def section(entity, source=None):
             view = views.get(entity.id, (None,))[0]
             jsonld = entity.as_jsonld()
-            return render_entity(jsonld, entities, anchors, terms, source, view, parameter_values(crate, entity.id))
+            return render_entity(jsonld, entities, anchors, terms, source, view, parameter_values(crate, entity.id),
+                                 roles.get(entity.id))
 
         title = html.escape(str(root.get('name') or 'RO-Crate'))
         description = root.get('description')
@@ -86,7 +89,7 @@ class CratePreview(Preview):
         # an ISA investigation's studies and assays, in their order (also when they are folders)
         isa = [e for e in crate.get_entities() if e.get('additionalType') in ('Study', 'Assay')]
         isa.sort(key=lambda e: e.get('additionalType') != 'Study')
-        files = [e for e in files_and_folders(crate) if e not in isa]
+        files = in_run_order([e for e in files_and_folders(crate) if e not in isa], entities)
         contextual = [e for e in crate.contextual_entities if e not in files and e not in isa]
         if isa:
             parts.append('<h2>Studies and assays</h2>')
@@ -108,6 +111,70 @@ def files_and_folders(crate):
     '#' id), on the web (their URL), or a group of files."""
     return crate.data_entities + [entity for entity in crate.contextual_entities
                                   if {'File', 'Dataset'} & set(as_list(entity.get('@type')))]
+
+
+def in_run_order(files, entities):
+    """The files and folders in the order of the runs (the crate's CreateActions): each run's inputs, outputs and
+    workflow, then the files about it (its parameters), then the rest as they were. A folder holding one of them
+    (e.g. the OME-Zarr store of a label image) comes just before it, and a group's files just after the group."""
+    by_id = {entity.id: entity for entity in files}
+    parents = {}
+    for entity in files:
+        for part in ref_ids(entities[entity.id].get('hasPart')):
+            parents.setdefault(part, []).append(entity.id)
+    placed, order = set(), []
+
+    def place(entity_id):
+        if entity_id in by_id and entity_id not in placed:
+            placed.add(entity_id)
+            for parent in parents.get(entity_id, []):
+                place(parent)
+            order.append(entity_id)
+            for part in ref_ids(entities[entity_id].get('hasPart')):
+                place(part)
+
+    runs = [entity_id for entity_id, entity in entities.items()
+            if 'CreateAction' in as_list(entity.get('@type'))]
+    for run in runs:
+        for key in ('object', 'result', 'instrument'):
+            for entity_id in ref_ids(entities[run].get(key)):
+                place(entity_id)
+        for entity in files:
+            if run in ref_ids(entities[entity.id].get('about')):
+                place(entity.id)
+    for entity in files:
+        place(entity.id)
+    return [by_id[entity_id] for entity_id in order]
+
+
+# What an entity is to a run, from the run's own properties: a CreateAction's object, result and instrument, as the
+# Process Run Crate profile uses them
+RUN_ROLES = (('object', 'input'), ('result', 'output'), ('instrument', 'workflow'))
+
+
+def run_roles(entities):
+    """Map each entity @id to what it is to the runs (the crate's CreateActions): a list of (property, role, run @id)
+    for each run whose object, result or instrument it is."""
+    roles = {}
+    for run_id, run in entities.items():
+        if 'CreateAction' in as_list(run.get('@type')):
+            for key, role in RUN_ROLES:
+                for entity_id in ref_ids(run.get(key)):
+                    roles.setdefault(entity_id, []).append((key, role, run_id))
+    return roles
+
+
+def render_roles(roles, entities, anchors, extra_terms):
+    """What an entity is to the runs, for its type line: e.g. 'input (object) of <the run>', the property linked
+    to its definition and the run to its section."""
+    return [f'{role} ({render_term(key, extra_terms)}) of '
+            f'<a href="#{anchors[run_id]}">{html.escape(str(entities[run_id].get("name") or run_id))}</a>'
+            for key, role, run_id in roles]
+
+
+def ref_ids(value):
+    """The @ids a property refers to."""
+    return [ref['@id'] for ref in as_list(value) if isinstance(ref, dict) and '@id' in ref]
 
 
 def local_source(entity):
@@ -197,7 +264,7 @@ def parameter_values(crate, workflow_id):
     return None
 
 
-def render_entity(entity, entities, anchors, extra_terms, source=None, view=None, values=None):
+def render_entity(entity, entities, anchors, extra_terms, source=None, view=None, values=None, roles=None):
     entity_id = entity['@id']
     types = entity.get('@type', [])
     types = types if isinstance(types, list) else [types]
@@ -213,6 +280,7 @@ def render_entity(entity, entities, anchors, extra_terms, source=None, view=None
                         f' aria-label="Copy URL" hidden>{COPY_ICON}{COPIED_ICON}</button>')
     if types:
         meta.append(', '.join(render_term(t, extra_terms) for t in types))
+    meta.extend(render_roles(roles or [], entities, anchors, extra_terms))
     if view:
         meta.append(f'<a href="{html.escape(quote(view))}">view</a>')
         meta.append(f'<a href="{html.escape(file_href(location))}">raw file</a>')

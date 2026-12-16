@@ -1,11 +1,12 @@
 """Tests for rendering a crate's preview to PNGs, one per part of the page."""
+import re
 import struct
 
 import pytest
 
 from fair_metadata_integration.cli import fmi_main
-from fair_metadata_integration.preview_render import RENDER_STYLE, find_browser, split_preview
-from test_metadata_integration import make_example_crate
+from fair_metadata_integration.preview_render import RENDER_STYLE, find_browser, run_inputs, split_preview
+from test_metadata_integration import make_example_crate, make_segmentation_crate
 
 
 def png_size(path):
@@ -19,7 +20,7 @@ def test_split_preview(tmp_path):
     crate = make_example_crate(tmp_path)
     parts = dict(split_preview((crate / 'ro-crate-preview.html').read_text(encoding='utf-8')))
 
-    assert list(parts) == ['root-and-folders', 'files', 'contextual-entities']
+    assert list(parts) == ['root-inputs-and-folders', 'files', 'contextual-entities']
     root_and_folders, files, contextual = parts.values()
     # the title and the root, then the folders: the OME-Zarr output, and the input outside the crate
     assert root_and_folders.startswith('<h1>')
@@ -41,6 +42,17 @@ def test_split_preview(tmp_path):
     # light colours whatever the system's
     assert 'prefers-color-scheme' not in RENDER_STYLE
 
+    # an input that is a file goes with the root too, ahead of the folders as on the page
+    crate = make_segmentation_crate(tmp_path / 'segmentation')
+    inputs = run_inputs(crate)
+    assert inputs == ['#tile.tif']
+    first, files, _ = dict(split_preview((crate / 'ro-crate-preview.html').read_text(encoding='utf-8'),
+                                         inputs)).values()
+    assert re.findall(r'<section class="entity" id="([^"]+)"', first) == [
+        'root', 'tile.tif', 'tile.ome.zarr', 'tile.ome.zarr-labels-mito']
+    assert re.findall(r'<section class="entity" id="([^"]+)"', files) == [
+        'mito_measurements.csv', 'config.yaml', 'parameters.yaml', 'README.md']
+
 
 def test_render_preview(tmp_path):
     try:
@@ -53,8 +65,8 @@ def test_render_preview(tmp_path):
     fmi_main(['render-preview', str(crate), str(dest), '--scale', '2', '--width', '800'])
 
     pngs = sorted(dest.iterdir())
-    assert [png.name for png in pngs] == ['ro-crate-preview-1-root-and-folders.png', 'ro-crate-preview-2-files.png',
-                                          'ro-crate-preview-3-contextual-entities.png']
+    assert [png.name for png in pngs] == ['ro-crate-preview-1-root-inputs-and-folders.png',
+                                          'ro-crate-preview-2-files.png', 'ro-crate-preview-3-contextual-entities.png']
     for png in pngs:
         width, height = png_size(png)
         assert width == 1600
