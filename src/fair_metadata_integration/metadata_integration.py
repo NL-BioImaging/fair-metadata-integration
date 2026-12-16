@@ -263,12 +263,13 @@ def build_ro_crate(dest_path, workflow_schema_filename=None, input_paths=(), out
         crate, license or (investigation or {}).get('license') or DEFAULT_LICENSE)
     describe_ome_zarr_root(crate, dest_path, ome_version)
 
-    output_entities = [add_data_group(crate, item, partial(add_data_entity, crate, crate_path=dest_path,
-                                                           copy=copy_outputs), dest_path, copy_outputs)
-                       for item in output_paths]
+    # inputs first, so the root's hasPart reads in the order of the run
     input_entities = [add_data_group(crate, item, partial(add_data_entity, crate, crate_path=dest_path,
                                                           copy=copy_inputs), dest_path, copy_inputs)
                       for item in input_paths]
+    output_entities = [add_data_group(crate, item, partial(add_data_entity, crate, crate_path=dest_path,
+                                                           copy=copy_outputs), dest_path, copy_outputs)
+                       for item in output_paths]
     schema = add_schema_entity(crate, metadata_conforms_to) if metadata_conforms_to else None
     for path in metadata_paths:
         entity = add_data_entity(crate, path, dest_path, copy=True)

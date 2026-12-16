@@ -86,7 +86,7 @@ class CratePreview(Preview):
         # an ISA investigation's studies and assays, in their order (also when they are folders)
         isa = [e for e in crate.get_entities() if e.get('additionalType') in ('Study', 'Assay')]
         isa.sort(key=lambda e: e.get('additionalType') != 'Study')
-        files = [e for e in files_and_folders(crate) if e not in isa]
+        files = in_run_order([e for e in files_and_folders(crate) if e not in isa], entities)
         contextual = [e for e in crate.contextual_entities if e not in files and e not in isa]
         if isa:
             parts.append('<h2>Studies and assays</h2>')
@@ -108,6 +108,45 @@ def files_and_folders(crate):
     '#' id), on the web (their URL), or a group of files."""
     return crate.data_entities + [entity for entity in crate.contextual_entities
                                   if {'File', 'Dataset'} & set(as_list(entity.get('@type')))]
+
+
+def in_run_order(files, entities):
+    """The files and folders in the order of the runs (the crate's CreateActions): each run's inputs, outputs and
+    workflow, then the files about it (its parameters), then the rest as they were. A folder holding one of them
+    (e.g. the OME-Zarr store of a label image) comes just before it, and a group's files just after the group."""
+    by_id = {entity.id: entity for entity in files}
+    parents = {}
+    for entity in files:
+        for part in ref_ids(entities[entity.id].get('hasPart')):
+            parents.setdefault(part, []).append(entity.id)
+    placed, order = set(), []
+
+    def place(entity_id):
+        if entity_id in by_id and entity_id not in placed:
+            placed.add(entity_id)
+            for parent in parents.get(entity_id, []):
+                place(parent)
+            order.append(entity_id)
+            for part in ref_ids(entities[entity_id].get('hasPart')):
+                place(part)
+
+    runs = [entity_id for entity_id, entity in entities.items()
+            if 'CreateAction' in as_list(entity.get('@type'))]
+    for run in runs:
+        for key in ('object', 'result', 'instrument'):
+            for entity_id in ref_ids(entities[run].get(key)):
+                place(entity_id)
+        for entity in files:
+            if run in ref_ids(entities[entity.id].get('about')):
+                place(entity.id)
+    for entity in files:
+        place(entity.id)
+    return [by_id[entity_id] for entity_id in order]
+
+
+def ref_ids(value):
+    """The @ids a property refers to."""
+    return [ref['@id'] for ref in as_list(value) if isinstance(ref, dict) and '@id' in ref]
 
 
 def local_source(entity):
