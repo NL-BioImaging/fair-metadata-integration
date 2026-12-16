@@ -25,6 +25,7 @@ covers which function to use and the common mistakes; look an argument up there 
 | A tool with no Bilayers `config.yaml` of its own | `bilayers_config(...)` + `write_bilayers_config(...)` + `write_parameters(...)`, then `create_ro_crate` |
 | A run's crate from the shell | `create-ro-crate DEST CONFIG --input ... --output ... --parameters ...` |
 | Link data to its SEEK record, or fill a SEEK assay in from a store | `fmi record`, `fmi suggest`, `fmi ingest`, `fmi link-submission` |
+| A crate's preview as images, e.g. for slides | `render_preview(crate, dest)` or `fmi render-preview CRATE DEST` |
 
 Both create functions share one internal step for what every crate gets (licence, ISA record, `isPartOf`, preview),
 then add their own part. Each returns the `rocrate` crate it wrote.
@@ -115,5 +116,8 @@ create_ro_crate("package", investigation=investigation)
 
 - Open `ro-crate-preview.html` in a browser: every entity with its properties, and a summary of each file (CSV
   columns, OME-Zarr axes and levels, the config's parameters with the run's values).
+- To show it on slides, `render_preview(crate, dest)` writes it as three PNGs (root and folders, files, contextual
+  entities) with Edge, Chrome or Chromium run headless; write them outside the crate, which would otherwise hold
+  files its metadata does not describe.
 - A run's crate passes the [RO-Crate validator](https://github.com/crs4/rocrate-validator)'s required checks for
   its profiles (Workflow RO-Crate 1.1, Process and Workflow Run Crate 0.6).

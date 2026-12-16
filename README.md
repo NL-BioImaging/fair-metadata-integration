@@ -320,8 +320,8 @@ create-ro-crate crate config.yaml \
 the arguments above.
 Run `create-ro-crate --help` for details.
 
-The `fmi` command works with the SEEK records (e.g. in FAME) data belongs to;
-writes take a SEEK API token, by default from the `SEEK_TOKEN` environment
+The `fmi` command works with the SEEK records (e.g. in FAME) data belongs to,
+and renders a crate's preview to images; SEEK writes take a SEEK API token, by default from the `SEEK_TOKEN` environment
 variable, or `--token`:
 
 ```bash
@@ -329,6 +329,7 @@ fmi record https://seek.famenl.org/assays/46 acquisition/   # write acquisition/
 fmi suggest https://seek.famenl.org "pancreas"              # records to confirm, for data without one
 fmi ingest scan.ome.zarr --dry-run                          # interim: fill in the assay's empty acquisition fields
 fmi link-submission S-BIAD217 https://seek.famenl.org/assays/46   # after submission: link the assays to it
+fmi render-preview crate renders/                           # the crate's preview as PNGs, e.g. for slides
 ```
 
 - `record`: the record as SEEK serves it, which also checks it exists
@@ -349,6 +350,9 @@ fmi link-submission S-BIAD217 https://seek.famenl.org/assays/46   # after submis
   as FAME links published data, attached to the assays; run again, it reuses
   it when one of the assays is already linked to it (`link_submission()`);
   `--title`, `--description` and `--license` describe it.
+- `render-preview`: the crate's preview as three PNGs (`render_preview()`, see
+  above); `--scale`, `--width` and `--browser` match its arguments, and it needs
+  no token.
 
 Run `fmi <command> --help` for all options.
 
@@ -395,6 +399,21 @@ collapse, and other text files such as CellProfiler pipelines as text (the first
 
 The preview is described in the metadata as a `CreativeWork` `about` the root
 dataset, and is not part of the root dataset's `hasPart`.
+
+To show a crate on slides, `render_preview(crate, dest)` renders its preview to
+three high-resolution PNGs in `dest`, one per part of the page:
+`ro-crate-preview-1-root-and-folders.png` (the root dataset, any studies and
+assays, and the folders, such as OME-Zarr stores),
+`ro-crate-preview-2-files.png` (the other files) and
+`ro-crate-preview-3-contextual-entities.png`; a part with nothing in it is left
+out. The page is shown in light colours with every collapsed part open. Write
+them outside the crate, or it holds files its metadata does not describe.
+`scale` (default 3, about 290 dpi on a slide) sets the pixels per CSS pixel, and
+`width` (default 1000) the page's width. It needs a Chromium-based browser,
+which it runs headless: Edge, Chrome or Chromium, found on the `PATH` or in its
+usual folder, or given as `browser`. Edge is tried first, as a Chrome managed by
+an organisation can hang in headless mode. From the shell:
+`fmi render-preview crate renders/`.
 
 ### What the crate contains
 
