@@ -958,13 +958,14 @@ from the values the run used, and write those values as its parameters file:</p>
 <code>--software NAME [URL [VERSION]]</code> and <code>--gen-preview</code> / <code>--no-gen-preview</code> match
 the arguments above.
 Run <code>create-ro-crate --help</code> for details.</p>
-<p>The <code>fmi</code> command works with the SEEK records (e.g. in FAME) data belongs to;
-writes take a SEEK API token, by default from the <code>SEEK_TOKEN</code> environment
+<p>The <code>fmi</code> command works with the SEEK records (e.g. in FAME) data belongs to,
+and renders a crate's preview to images; SEEK writes take a SEEK API token, by default from the <code>SEEK_TOKEN</code> environment
 variable, or <code>--token</code>:</p>
 <div class="highlight"><pre><span></span><code>fmi<span class="w"> </span>record<span class="w"> </span>https://seek.famenl.org/assays/46<span class="w"> </span>acquisition/<span class="w">   </span><span class="c1"># write acquisition/fame.json</span>
 fmi<span class="w"> </span>suggest<span class="w"> </span>https://seek.famenl.org<span class="w"> </span><span class="s2">"pancreas"</span><span class="w">              </span><span class="c1"># records to confirm, for data without one</span>
 fmi<span class="w"> </span>ingest<span class="w"> </span>scan.ome.zarr<span class="w"> </span>--dry-run<span class="w">                          </span><span class="c1"># interim: fill in the assay's empty acquisition fields</span>
 fmi<span class="w"> </span>link-submission<span class="w"> </span>S-BIAD217<span class="w"> </span>https://seek.famenl.org/assays/46<span class="w">   </span><span class="c1"># after submission: link the assays to it</span>
+fmi<span class="w"> </span>render-preview<span class="w"> </span>crate<span class="w"> </span>renders/<span class="w">                           </span><span class="c1"># the crate's preview as PNGs, e.g. for slides</span>
 </code></pre></div>
 <ul>
 <li><code>record</code>: the record as SEEK serves it, which also checks it exists
@@ -985,6 +986,9 @@ fmi<span class="w"> </span>link-submission<span class="w"> </span>S-BIAD217<span
   as FAME links published data, attached to the assays; run again, it reuses
   it when one of the assays is already linked to it (<code>link_submission()</code>);
   <code>--title</code>, <code>--description</code> and <code>--license</code> describe it.</li>
+<li><code>render-preview</code>: the crate's preview as three PNGs (<code>render_preview()</code>, see
+  above); <code>--scale</code>, <code>--width</code> and <code>--browser</code> match its arguments, and it needs
+  no token.</li>
 </ul>
 <p>Run <code>fmi &lt;command&gt; --help</code> for all options.</p>
 <p>Only the workflow specification, the parameters file and metadata files are
@@ -1026,6 +1030,20 @@ collapse, and other text files such as CellProfiler pipelines as text (the first
 1,000,000 characters).</p>
 <p>The preview is described in the metadata as a <code>CreativeWork</code> <code>about</code> the root
 dataset, and is not part of the root dataset's <code>hasPart</code>.</p>
+<p>To show a crate on slides, <code>render_preview(crate, dest)</code> renders its preview to
+three high-resolution PNGs in <code>dest</code>, one per part of the page:
+<code>ro-crate-preview-1-root-and-folders.png</code> (the root dataset, any studies and
+assays, and the folders, such as OME-Zarr stores),
+<code>ro-crate-preview-2-files.png</code> (the other files) and
+<code>ro-crate-preview-3-contextual-entities.png</code>; a part with nothing in it is left
+out. The page is shown in light colours with every collapsed part open. Write
+them outside the crate, or it holds files its metadata does not describe.
+<code>scale</code> (default 3, about 290 dpi on a slide) sets the pixels per CSS pixel, and
+<code>width</code> (default 1000) the page's width. It needs a Chromium-based browser,
+which it runs headless: Edge, Chrome or Chromium, found on the <code>PATH</code> or in its
+usual folder, or given as <code>browser</code>. Edge is tried first, as a Chrome managed by
+an organisation can hang in headless mode. From the shell:
+<code>fmi render-preview crate renders/</code>.</p>
 <h2 id="what-the-crate-contains">What the crate contains</h2>
 <p>The workflow specification is the crate's <code>mainEntity</code>, typed as a
 <code>ComputationalWorkflow</code>. The metadata descriptor declares RO-Crate 1.3, and the
