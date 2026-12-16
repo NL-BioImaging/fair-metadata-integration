@@ -116,8 +116,8 @@ create_ro_crate("package", investigation=investigation)
 
 - Open `ro-crate-preview.html` in a browser: every entity with its properties, and a summary of each file (CSV
   columns, OME-Zarr axes and levels, the config's parameters with the run's values).
-- To show it on slides, `render_preview(crate, dest)` writes it as three PNGs (root and folders, files, contextual
-  entities) with Edge, Chrome or Chromium run headless; write them outside the crate, which would otherwise hold
-  files its metadata does not describe.
+- To show it on slides, `render_preview(crate, dest)` writes it as three PNGs (root, inputs and folders; other
+  files; contextual entities) with Edge, Chrome or Chromium run headless; write them outside the crate, which would
+  otherwise hold files its metadata does not describe.
 - A run's crate passes the [RO-Crate validator](https://github.com/crs4/rocrate-validator)'s required checks for
   its profiles (Workflow RO-Crate 1.1, Process and Workflow Run Crate 0.6).

@@ -1,6 +1,8 @@
-"""High-resolution PNG renders of a crate's ro-crate-preview.html, in three parts to place on slides: the root and
-its folders, the files, and the contextual entities. Rendered by a Chromium-based browser (Edge, Chrome or
-Chromium) in headless mode, which is the only thing it needs besides FMI."""
+"""High-resolution PNG renders of a crate's ro-crate-preview.html, in three parts to place on slides: the root with
+the inputs and folders, the other files, and the contextual entities. Rendered by a Chromium-based browser (Edge,
+Chrome or Chromium) in headless mode, which is the only thing it needs besides FMI."""
+import html
+import json
 import os
 import re
 import shutil
@@ -12,8 +14,9 @@ from pathlib import Path
 from .preview import STYLE
 
 PREVIEW_NAME = 'ro-crate-preview.html'
+METADATA_NAME = 'ro-crate-metadata.json'
 # The parts and their file names, in page order
-PART_NAMES = ('root-and-folders', 'files', 'contextual-entities')
+PART_NAMES = ('root-inputs-and-folders', 'files', 'contextual-entities')
 # Chromium cannot capture an image taller than this, in device pixels
 MAX_RENDER_HEIGHT = 16384
 
@@ -77,18 +80,18 @@ def find_browser(browser=None):
                             'install one, or pass its path as browser')
 
 
-def split_preview(page):
+def split_preview(page, inputs=()):
     """The body of each part of a preview page, as (part name, HTML), leaving out parts with nothing in them.
 
-    The root and its folders: the title and description, the root dataset, any studies and assays, and the folders
-    (Datasets) among the files and folders. The files: the rest of the files and folders. The contextual entities:
-    the rest of the page.
+    The root, inputs and folders: the title and description, the root dataset, any studies and assays, and among the
+    files and folders the *inputs* (their @ids) and the folders (Datasets). The files: the rest of the files and
+    folders. The contextual entities: the rest of the page.
     """
     body = page.split('<main', 1)[1].split('>', 1)[1].rsplit('</main>', 1)[0]
     # the title, description and link to the metadata, before the first heading
     preamble, _, rest = body.partition('<h2>')
     parts = {name: [] for name in PART_NAMES}
-    parts['root-and-folders'].append(preamble.strip())
+    parts['root-inputs-and-folders'].append(preamble.strip())
     # each chunk a heading and the sections under it
     chunks = [chunk for chunk in re.split(r'(?=<h2>)', '<h2>' + rest) if chunk] if rest else []
     for chunk in chunks:
@@ -98,14 +101,14 @@ def split_preview(page):
         if title == 'Contextual entities':
             parts['contextual-entities'] += [heading.group(0)] + sections
         elif title == 'Files and folders':
-            folders = [section for section in sections if is_folder(section)]
-            files = [section for section in sections if not is_folder(section)]
-            if folders:
-                parts['root-and-folders'] += [heading.group(0)] + folders
+            first = [section for section in sections if is_folder(section) or is_one_of(section, inputs)]
+            files = [section for section in sections if section not in first]
+            if first:
+                parts['root-inputs-and-folders'] += [heading.group(0)] + first
             if files:
                 parts['files'] += [heading.group(0)] + files
         else:
-            parts['root-and-folders'] += [heading.group(0)] + sections
+            parts['root-inputs-and-folders'] += [heading.group(0)] + sections
     return [(name, '\n'.join(part)) for name, part in parts.items() if part]
 
 
@@ -115,14 +118,36 @@ def is_folder(section):
     return meta is not None and 'href="http://schema.org/Dataset"' in meta.group(1)
 
 
+def is_one_of(section, entity_ids):
+    """Whether a section is of one of the entities *entity_ids*: its type line starts with the entity's @id."""
+    meta = re.search(r'<p class="meta">(.*?)</p>', section, flags=re.DOTALL)
+    starts = [(f'<code>{html.escape(entity_id)}</code>', f'<a href="{html.escape(entity_id)}"><code class="url">')
+              for entity_id in entity_ids]
+    return meta is not None and any(meta.group(1).startswith(start) for start in starts)
+
+
+def run_inputs(crate_path):
+    """The @ids of the inputs of the crate's runs: the objects of its CreateActions (none without metadata)."""
+    path = Path(crate_path) / METADATA_NAME
+    graph = json.loads(path.read_text(encoding='utf-8')).get('@graph', []) if path.is_file() else []
+    actions = [entity for entity in graph if 'CreateAction' in as_list(entity.get('@type'))]
+    return [ref['@id'] for action in actions for ref in as_list(action.get('object'))
+            if isinstance(ref, dict) and '@id' in ref]
+
+
+def as_list(value):
+    return value if isinstance(value, list) else [] if value is None else [value]
+
+
 def render_preview(crate_path, dest_path, scale=3, width=1000, browser=None):
     """Render a crate's ro-crate-preview.html to high-resolution PNGs, one per part of the page, e.g. to place on
     slides. Returns the paths of the PNGs written.
 
-    The parts are the root dataset with the folders (such as OME-Zarr stores), the other files, and the contextual
-    entities: ``ro-crate-preview-1-root-and-folders.png``, ``ro-crate-preview-2-files.png`` and
-    ``ro-crate-preview-3-contextual-entities.png`` in *dest_path* (created if needed), leaving out a part with
-    nothing in it. Write them outside the crate's folder, or the crate holds files its metadata does not describe.
+    The parts are the root dataset with the run's inputs and the folders (such as OME-Zarr stores), the other files,
+    and the contextual entities: ``ro-crate-preview-1-root-inputs-and-folders.png``,
+    ``ro-crate-preview-2-files.png`` and ``ro-crate-preview-3-contextual-entities.png`` in *dest_path* (created if
+    needed), leaving out a part with nothing in it. Write them outside the crate's folder, or the crate holds files
+    its metadata does not describe.
 
     *scale* is the number of pixels per CSS pixel (3: about 290 dpi on a slide), lowered for a part too tall for
     the browser to capture at it; *width* is the width of the page in CSS pixels. *browser* is the path of a
@@ -135,7 +160,7 @@ def render_preview(crate_path, dest_path, scale=3, width=1000, browser=None):
     written = []
     with tempfile.TemporaryDirectory(prefix='fmi-render-') as work:
         work = Path(work)
-        for index, (name, body) in enumerate(split_preview(page), start=1):
+        for index, (name, body) in enumerate(split_preview(page, run_inputs(crate_path)), start=1):
             # every collapsed part open, as a picture cannot open them
             body = body.replace('<details>', '<details open>')
             html_path = work / f'{name}.html'
