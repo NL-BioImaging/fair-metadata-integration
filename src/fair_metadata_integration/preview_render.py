@@ -190,15 +190,25 @@ def run_browser(browser, work, *args):
     """Run the browser headless with its own profile (so a browser already open is left alone); its output."""
     command = [browser, '--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run',
                '--no-default-browser-check', f'--user-data-dir={work / "profile"}', *args]
-    if sys.platform.startswith('linux') and hasattr(os, 'geteuid') and os.geteuid() == 0:
+    linux = sys.platform.startswith('linux')
+    if linux and hasattr(os, 'geteuid') and os.geteuid() == 0:
         # Chromium refuses to run as root, as in a container, with its sandbox on
         command.insert(1, '--no-sandbox')
-    try:
-        result = subprocess.run(command, capture_output=True, text=True, encoding='utf-8', errors='replace',
-                                timeout=BROWSER_TIMEOUT)
-    except subprocess.TimeoutExpired:
-        raise RuntimeError(f'{browser} did not finish in headless mode within {BROWSER_TIMEOUT}s: '
-                           'pass another browser') from None
+    result = run_command(browser, command)
+    if result.returncode != 0 and linux and '--no-sandbox' not in command and 'sandbox' in result.stderr.lower():
+        # Linux without the sandbox set up (e.g. a CI runner, or user namespaces turned off): the browser only
+        # opens pages FMI wrote, with every value escaped
+        result = run_command(browser, [command[0], '--no-sandbox', *command[1:]])
     if result.returncode != 0:
         raise RuntimeError(f'{browser} failed: {result.stderr.strip()}')
     return result.stdout
+
+
+def run_command(browser, command):
+    """Run *command*, giving up after BROWSER_TIMEOUT."""
+    try:
+        return subprocess.run(command, capture_output=True, text=True, encoding='utf-8', errors='replace',
+                              timeout=BROWSER_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f'{browser} did not finish in headless mode within {BROWSER_TIMEOUT}s: '
+                           'pass another browser') from None

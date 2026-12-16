@@ -1,10 +1,12 @@
 """Tests for rendering a crate's preview to PNGs, one per part of the page."""
 import re
 import struct
+import subprocess
 
 import pytest
 
 from fair_metadata_integration.cli import fmi_main
+from fair_metadata_integration import preview_render
 from fair_metadata_integration.preview_render import RENDER_STYLE, find_browser, run_inputs, split_preview
 from test_metadata_integration import make_example_crate, make_segmentation_crate
 
@@ -71,3 +73,29 @@ def test_render_preview(tmp_path):
         width, height = png_size(png)
         assert width == 1600
         assert height > 400
+
+
+def test_browser_without_its_sandbox_on_linux(tmp_path, monkeypatch):
+    """On Linux without the browser's sandbox set up, as on a CI runner, it runs again without it."""
+    commands = []
+
+    def fake_run(command, **kwargs):
+        commands.append(command)
+        failed = '--no-sandbox' not in command
+        return subprocess.CompletedProcess(command, 1 if failed else 0, stdout='<body data-height="42">',
+                                           stderr='FATAL: The SUID sandbox helper binary was found, but is not '
+                                                  'configured correctly.' if failed else '')
+
+    monkeypatch.setattr(preview_render.subprocess, 'run', fake_run)
+    monkeypatch.setattr(preview_render.sys, 'platform', 'linux')
+    monkeypatch.setattr(preview_render.os, 'geteuid', lambda: 1000, raising=False)
+
+    assert preview_render.measure_height('edge', tmp_path / 'page.html', 1000, tmp_path) == 42
+    assert ['--no-sandbox' in command for command in commands] == [False, True]
+    # any other failure is reported, not retried
+    commands.clear()
+    monkeypatch.setattr(preview_render.subprocess, 'run', lambda command, **kwargs: commands.append(command) or
+                        subprocess.CompletedProcess(command, 1, stdout='', stderr='no display'))
+    with pytest.raises(RuntimeError, match='no display'):
+        preview_render.measure_height('edge', tmp_path / 'page.html', 1000, tmp_path)
+    assert len(commands) == 1
