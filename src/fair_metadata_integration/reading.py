@@ -3,6 +3,9 @@ crate says of where it came from, and what a run's crate says of one of its outp
 
 Crate content is untrusted input. A crate and the parameter values it holds are read only up to a size; the files it
 names are opened only inside the crate's folder; an id that is a URL is never fetched; YAML is read safely.
+
+The concept of reading crates this way (finding a store's crate, entity ids as confined crate-relative paths,
+rejecting ambiguous ids) is credited to Torec Luik.
 """
 from collections.abc import Mapping
 import json

@@ -303,13 +303,13 @@ create_ro_crate("crate", config_path, ["data/input.tif"], ["crate/output.ome.zar
 ### Reading a crate
 
 One reader is meant for the tools that ingest the data (e.g. BIOMERO's
-importer and shallower) to read what its crate says:
+importer and shallower) to read what its crate says (the concept is credited to Torec Luik):
 
 ```python
 from fair_metadata_integration import run_output_metadata, store_metadata
 
 store_metadata("tile.ome.zarr")      # licence, record, acquisition, derivation, metadata files
-run_output_metadata("run", "tile_cp_masks.ome.tif")   # run, workflow, software, parameters, input
+run_output_metadata("run", "tile_cp_masks.ome.tif")   # run, workflow, software, parameters, inputs
 ```
 
 - `store_metadata(folder)` reads the crate in a store (as
