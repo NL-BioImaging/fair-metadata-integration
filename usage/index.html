@@ -967,11 +967,11 @@ from the values the run used, and write those values as its parameters file:</p>
 </ul>
 <h2 id="reading-a-crate">Reading a crate</h2>
 <p>One reader is meant for the tools that ingest the data (e.g. BIOMERO's
-importer and shallower) to read what its crate says:</p>
+importer and shallower) to read what its crate says (the concept is credited to Torec Luik):</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">fair_metadata_integration</span><span class="w"> </span><span class="kn">import</span> <span class="n">run_output_metadata</span><span class="p">,</span> <span class="n">store_metadata</span>
 
 <span class="n">store_metadata</span><span class="p">(</span><span class="s2">"tile.ome.zarr"</span><span class="p">)</span>      <span class="c1"># licence, record, acquisition, derivation, metadata files</span>
-<span class="n">run_output_metadata</span><span class="p">(</span><span class="s2">"run"</span><span class="p">,</span> <span class="s2">"tile_cp_masks.ome.tif"</span><span class="p">)</span>   <span class="c1"># run, workflow, software, parameters, input</span>
+<span class="n">run_output_metadata</span><span class="p">(</span><span class="s2">"run"</span><span class="p">,</span> <span class="s2">"tile_cp_masks.ome.tif"</span><span class="p">)</span>   <span class="c1"># run, workflow, software, parameters, inputs</span>
 </code></pre></div>
 <ul>
 <li><code>store_metadata(folder)</code> reads the crate in a store (as
