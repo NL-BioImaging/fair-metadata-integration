@@ -16,7 +16,8 @@ from .isa import (RO_CRATE_PROFILE, add_investigation, add_part_of, check_invest
                   nested_crate_folder)
 from .licenses import COMMON_LICENSES, DEFAULT_LICENSE
 from .preview import CratePreview, zarr_attributes
-from .provenance import add_acquisition, add_action_times, add_derivation, add_measurements, add_software
+from .provenance import (add_acquisition, add_action_times, add_correlation, add_derivation, add_measurements,
+                         add_software)
 from .reading import entity_path
 from .seek import find_record_file
 
@@ -124,7 +125,7 @@ def create_ro_crate(dest_path, workflow_schema_filename=None, input_paths=(), ou
 def create_zarr_ro_crate(store_path, metadata_paths=(), metadata_conforms_to=None, description=None,
                          ome_version=None, gen_preview=True, source_paths=(), acquisition_metadata=(),
                          derivation=None, measurements=None, license=None, part_of=None, investigation=None,
-                         find_record=True):
+                         find_record=True, correlation=None):
     """Write an RO-Crate into the existing OME-Zarr store *store_path*, describing it; return the crate.
 
     Only ro-crate-metadata.json (with *gen_preview* the preview, and the 'list_file' of a group
@@ -139,10 +140,18 @@ def create_zarr_ro_crate(store_path, metadata_paths=(), metadata_conforms_to=Non
 
     Where the store came from: *source_paths* are the images it was made from, which it is
     based on, each a path or a group of paths as for :func:`create_ro_crate`;
-    *acquisition_metadata* is the metadata of (some of) those images, as mappings, in which the instrument and acquisition times are looked up; *derivation* is how it was
-    made from them, as a mapping of its 'name', and optionally its 'software' (a mapping of
-    'name', 'url' and 'version'), 'start_time' and 'end_time'; *measurements* map the names
-    of values measured on it to a value, or to a mapping of its 'value', 'description' and 'unit'.
+    *acquisition_metadata* is the metadata of (some of) those images, as mappings, in which the
+    instrument and acquisition times are looked up; *derivation* is how it was made from them,
+    as a mapping of its 'name', and optionally its 'software' (a mapping of 'name', 'url' and
+    'version'), 'start_time' and 'end_time'; *measurements* map the names
+    of values measured on it to a value, or to a mapping of its 'value', 'description', 'unit' and 'unit_code'
+    (an IRI, e.g. of a UO unit).
+
+    *correlation* is how images were correlated (REMBI's image correlation): a mapping of a step, or a list of
+    them in order, each with its 'name', and optionally its 'images' (a mapping of each role, e.g. 'fixed' and
+    'moving', to the image: a path or URL, or *store_path* for the store itself), 'landmarks', 'software',
+    'method', 'transform', 'error', 'start_time' and 'end_time'; see
+    :func:`~fair_metadata_integration.provenance.add_correlation`.
 
     *part_of* and *find_record* are as for :func:`create_ro_crate`, the record file being looked
     for next to the sources.
@@ -150,7 +159,7 @@ def create_zarr_ro_crate(store_path, metadata_paths=(), metadata_conforms_to=Non
     *investigation* is as for :func:`create_ro_crate`: with *investigation*,
     the store's crate is also the package of a single conversion, an ISA investigation in a
     flat folder. Its root is the store, so an assay need not list data: one that lists none
-    mentions how the store was made (its acquisition and derivation).
+    mentions how the store was made (its acquisition and derivation) and its correlation.
     """
     if not os.path.isdir(store_path):
         raise ValueError(f'{store_path} is not an existing OME-Zarr store')
@@ -182,9 +191,13 @@ def create_zarr_ro_crate(store_path, metadata_paths=(), metadata_conforms_to=Non
             root['datePublished'] = action['endTime']
     if measurements:
         add_measurements(crate, measurements, root)
+    correlations = []
+    if correlation:
+        correlations = add_correlation(crate, correlation, partial(add_store_data, crate, store_path=store_path))
     if investigation:
         # the store is the root, so an assay given no data holds it as a whole: it mentions how the store was made
         actions = [crate.get(action_id) for action_id in ('#acquisition', '#derivation') if crate.get(action_id)]
+        actions += correlations
         for assay in crate.get_entities():
             if assay.get('additionalType') == 'Assay' and not assay.get('hasPart'):
                 for action in actions:
@@ -192,6 +205,15 @@ def create_zarr_ro_crate(store_path, metadata_paths=(), metadata_conforms_to=Non
     use_single_values(crate)
     crate.write(store_path)
     return crate
+
+
+def add_store_data(crate, item, store_path):
+    """The entity of data a store's crate refers to: its root for the store itself, else as for
+    :func:`add_data_group`."""
+    if (isinstance(item, (str, os.PathLike)) and not is_web_url(item)
+            and Path(item).resolve() == Path(store_path).resolve()):
+        return crate.root_dataset
+    return add_data_group(crate, item, partial(add_data_entity, crate, crate_path=store_path), store_path)
 
 
 def record_files(paths):

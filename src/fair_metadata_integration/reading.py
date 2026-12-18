@@ -138,6 +138,11 @@ def store_metadata(folder):
       'start_time' and 'end_time';
     - 'derivation': from how it was made (``#derivation``), its 'name', 'description', 'software' (a mapping of
       its 'name', 'version' and 'url'), 'start_time', 'end_time', and the names of the 'sources' it is based on;
+    - 'correlation': how images were correlated (``#correlation``, or ``#correlation-1``, ``#correlation-2``...),
+      a list of its steps in order, each a mapping of its 'name', 'images' (each a mapping of its 'role', 'name',
+      and its 'path' (see :func:`entity_path`) or 'url'), 'landmarks' and 'transform' (a file as an image, or a
+      mapping of its 'value'), 'software', 'method', 'error' (a mapping of its 'name', 'value', 'unit' and
+      'unit_code'), 'start_time' and 'end_time';
     - 'metadata_files': the files about it that conform to a schema (e.g. acquisition-metadata.yaml), each a
       mapping of its 'path' in the crate, its 'name', and the 'schema' (a mapping of its 'url', 'name' and
       'version'). The files themselves are not read.
@@ -179,11 +184,70 @@ def store_metadata(folder):
         sources = [entity_name(source) for source in as_list(root.get('isBasedOn')) if isinstance(source, Entity)]
         if any(sources):
             metadata['derivation']['sources'] = [name for name in sources if name]
+    correlation = [correlation_step(action) for action in correlation_actions(crate)]
+    if correlation:
+        metadata['correlation'] = correlation
     metadata_files = [metadata_file(entity) for entity in crate.data_entities
                       if about(entity, root) and entity.get('conformsTo') and entity_path(entity.id)]
     if metadata_files:
         metadata['metadata_files'] = metadata_files
     return metadata
+
+
+def correlation_actions(crate):
+    """The correlation steps the crate holds, in order: ``#correlation``, else ``#correlation-1``, ``-2``..."""
+    if crate.get('#correlation') is not None:
+        return [crate.get('#correlation')]
+    actions, number = [], 1
+    while crate.get(f'#correlation-{number}') is not None:
+        actions.append(crate.get(f'#correlation-{number}'))
+        number += 1
+    return actions
+
+
+def correlation_step(action):
+    """A correlation step as :func:`store_metadata` reads it, from its *action*."""
+    step = described(action, ('name',)) | action_times(action)
+    step.pop('url', None)
+    images, landmarks = [], None
+    for item in as_list(action.get('object')):
+        if isinstance(item, Entity) and 'Role' in as_list(item.type):
+            image = first_entity(item, 'object')
+            images.append({'role': str(item.get('roleName', '')), **(data_details(image) if image else {})})
+        elif isinstance(item, Entity):
+            landmarks = data_details(item)
+    if images:
+        step['images'] = images
+    if landmarks:
+        step['landmarks'] = landmarks
+    for item in as_list(action.get('instrument')):
+        if isinstance(item, Entity) and 'HowTo' in as_list(item.type) and isinstance(item.get('name'), str):
+            step['method'] = item['name']
+        elif isinstance(item, Entity) and 'SoftwareApplication' in as_list(item.type):
+            step['software'] = described(item, ('name', 'version'))
+    for item in as_list(action.get('result')):
+        if isinstance(item, Entity) and item.id == f'{action.id}-error':
+            error = described(item, ('name', 'unitText', 'unitCode'))
+            error.pop('url', None)
+            step['error'] = {{'unitText': 'unit', 'unitCode': 'unit_code'}.get(key, key): value
+                             for key, value in error.items()}
+            if isinstance(item.get('value'), (str, int, float)) and not isinstance(item.get('value'), bool):
+                step['error']['value'] = item['value']
+        elif isinstance(item, Entity):
+            step['transform'] = data_details(item)
+    return step
+
+
+def data_details(entity):
+    """A file a correlation names: its 'name', and its 'path' (see :func:`entity_path`) or 'url'; text written as
+    a PropertyValue is a mapping of its 'value'."""
+    if 'PropertyValue' in as_list(entity.type):
+        return {'value': str(entity.get('value', ''))}
+    details = described(entity, ('name',))
+    path = entity_path(entity)
+    if path:
+        details['path'] = path
+    return details
 
 
 def store_record(folder, crate):

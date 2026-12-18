@@ -1,6 +1,8 @@
-"""Where data came from: the software that made it, the acquisition of its sources, and values measured on it."""
+"""Where data came from: the software that made it, the acquisition of its sources, how images were correlated, and
+values measured on it."""
 from collections.abc import Mapping
 from datetime import datetime
+import os
 import re
 from urllib.parse import quote
 
@@ -50,19 +52,82 @@ def add_derivation(crate, derivation, source_entities, result):
     return action
 
 
+def add_correlation(crate, correlation, add_entity):
+    """The CreateActions that correlated images (REMBI's image correlation), described by the mapping *correlation*,
+    or a list of them for several steps, in order: ``#correlation``, or ``#correlation-1``, ``#correlation-2``...
+
+    A step has a 'name', and optionally:
+
+    - 'images': a mapping of each image's role (e.g. 'fixed', 'moving') to the image, a path or URL;
+    - 'landmarks': the landmarks or fiducials used: a file (a path or URL), or a description;
+    - 'software' (see :func:`add_software`) and 'method' (e.g. 'manual affine'): its instrument, the method a HowTo;
+    - 'transform': the transform it found: a file (a path or URL), or text, e.g. where the OME-Zarr coordinate
+      transformation is;
+    - 'error': the registration error, a measurement as for :func:`add_measurements`, with optionally its 'name'
+      (default 'registration error');
+    - 'start_time' and 'end_time'.
+
+    *add_entity(path)* adds an image or file and returns its entity. Its object is each image in a schema.org Role
+    (its 'roleName' the role, its 'object' the image) and the landmarks; its result is the transform and the error.
+    Text that is neither an existing path nor a URL is a PropertyValue (``<id>-landmarks``, ``<id>-transform``); the
+    error is ``<id>-error``. Return the actions."""
+    steps = [correlation] if isinstance(correlation, Mapping) else list(correlation)
+    actions = []
+    for number, step in enumerate(steps, 1):
+        if not isinstance(step, Mapping) or not step.get('name'):
+            raise ValueError("A correlation step needs a 'name'")
+        identifier = '#correlation' if len(steps) == 1 else f'#correlation-{number}'
+        action = crate.add(ContextEntity(crate, identifier, {'@type': 'CreateAction', 'name': str(step['name'])}))
+        for role, image in (step.get('images') or {}).items():
+            action.append_to('object', crate.add(ContextEntity(crate, f'{identifier}-{quote(str(role))}', {
+                '@type': 'Role', 'roleName': str(role), 'object': add_entity(image)})))
+        if step.get('landmarks'):
+            action.append_to('object', add_file_or_text(crate, step['landmarks'], add_entity,
+                                                        f'{identifier}-landmarks', 'landmarks'))
+        if step.get('software'):
+            action.append_to('instrument', add_software(crate, step['software']))
+        if step.get('method'):
+            action.append_to('instrument', crate.add(ContextEntity(crate, f'#method-{quote(str(step["method"]))}', {
+                '@type': 'HowTo', 'name': str(step['method'])})))
+        if step.get('transform'):
+            action.append_to('result', add_file_or_text(crate, step['transform'], add_entity,
+                                                        f'{identifier}-transform', 'transform'))
+        error = step.get('error')
+        if error is not None:
+            name = (error.get('name') if isinstance(error, Mapping) else None) or 'registration error'
+            action.append_to('result', crate.add(ContextEntity(crate, f'{identifier}-error',
+                                                               measurement_properties(name, error))))
+        add_action_times(action, step.get('start_time'), step.get('end_time'))
+        crate.root_dataset.append_to('mentions', action)
+        actions.append(action)
+    return actions
+
+
+def add_file_or_text(crate, value, add_entity, identifier, name):
+    """The entity *add_entity(value)* adds for a file (an existing path, or a URL); for text, a PropertyValue."""
+    from .metadata_integration import is_web_url
+    if isinstance(value, Mapping) or is_web_url(value) or os.path.exists(value):
+        return add_entity(value)
+    return crate.add(ContextEntity(crate, identifier, {'@type': 'PropertyValue', 'name': name, 'value': str(value)}))
+
+
 def add_measurements(crate, measurements, entity):
     """PropertyValues of *entity*'s variableMeasured, from the mapping of names to a value, or to a mapping of
-    its 'value' and optionally 'description' and 'unit'."""
+    its 'value' and optionally 'description', 'unit' (its unitText) and 'unit_code' (its unitCode, e.g. a UO IRI)."""
     for name, measurement in measurements.items():
-        if not isinstance(measurement, Mapping):
-            measurement = {'value': measurement}
-        properties = {'@type': 'PropertyValue', 'name': str(name), 'value': plain_value(measurement.get('value'))}
-        if measurement.get('description'):
-            properties['description'] = str(measurement['description'])
-        if measurement.get('unit'):
-            properties['unitText'] = str(measurement['unit'])
         entity.append_to('variableMeasured', crate.add(ContextEntity(crate, f'#measurement-{quote(str(name))}',
-                                                                     properties)))
+                                                                     measurement_properties(name, measurement))))
+
+
+def measurement_properties(name, measurement):
+    """The properties of the PropertyValue *name* of a *measurement*, as :func:`add_measurements` describes."""
+    if not isinstance(measurement, Mapping):
+        measurement = {'value': measurement}
+    properties = {'@type': 'PropertyValue', 'name': str(name), 'value': plain_value(measurement.get('value'))}
+    for key, label in (('description', 'description'), ('unit', 'unitText'), ('unit_code', 'unitCode')):
+        if measurement.get(key):
+            properties[label] = str(measurement[key])
+    return properties
 
 
 def add_acquisition(crate, metadatas, result):
