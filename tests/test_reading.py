@@ -3,6 +3,7 @@ import json
 import os
 import socket
 import urllib.request
+import warnings
 from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -123,11 +124,26 @@ class TestStoreMetadata:
                 + [{'@id': '../fame.json'}]
 
         edit_graph(store, point_outside)
-        assert 'record' not in store_metadata(store)
+        with pytest.warns(UserWarning, match='not inside'):
+            assert 'record' not in store_metadata(store)
         root = {'@id': './'}
         for identifier in ('../fame.json', str(outside), outside.as_uri()):
-            assert packaged_record(store, {identifier: {'about': root}}, root) is None
+            with pytest.warns(UserWarning, match='not inside'):
+                assert packaged_record(store, {identifier: {'about': root}}, root) is None
         assert packaged_record(store, {'fame.json': {'about': root}}, root) == f'{SEEK}/assays/46'
+
+    def test_odd_ids_are_skipped(self, tmp_path):
+        store = converted_store(tmp_path)
+        # a null character cannot be in a path: an entity named so is not the record file, and is no reason to fail
+        edit_graph(store, lambda entities, graph: (
+            graph.append({'@id': 'a%00.tif', '@type': 'File', 'about': {'@id': './'}}),
+            entities['./']['hasPart'].append({'@id': 'a%00.tif'})))
+        with warnings.catch_warnings():
+            warnings.simplefilter('error')
+            assert store_metadata(store)['record']['url'] == f'{SEEK}/assays/46'
+        root = {'@id': './'}
+        with pytest.warns(UserWarning, match='not inside'):
+            assert packaged_record(store, {'a%00/fame.json': {'about': root}}, root) is None
 
 
 class TestRunOutputMetadata:
@@ -177,7 +193,25 @@ class TestRunOutputMetadata:
                                          if part['@id'] != 'parameters.yaml'] + [{'@id': '../parameters.yaml'}]
 
         edit_graph(dest, point_outside)
-        assert 'parameters' not in run_output_metadata(dest, 'tile_cp_masks.ome.tif')
+        with pytest.warns(UserWarning, match='not inside'):
+            assert 'parameters' not in run_output_metadata(dest, 'tile_cp_masks.ome.tif')
+
+    @pytest.mark.parametrize('content', ['a: [1, 2\n', '!!python/object/apply:os.system [echo]\n',
+                                         'a: &x [1, 2]\nb: *x\n'])
+    def test_unreadable_parameters_are_skipped_with_a_warning(self, tmp_path, content):
+        dest = run_crate(tmp_path)
+        (dest / 'parameters.yaml').write_text(content)
+        with pytest.warns(UserWarning, match='parameters.yaml: not read'):
+            metadata = run_output_metadata(dest, 'tile_cp_masks.ome.tif')
+        assert 'parameters' not in metadata and metadata['input'] == 'tile.tif'
+
+    def test_inputs_of_one_name_in_two_folders_are_ambiguous(self, tmp_path):
+        dest = run_crate(tmp_path, inputs=('tile.tif',))
+        edit_graph(dest, lambda entities, graph: (
+            graph.append(dict(entities['#tile.tif'], **{'@id': '#tile.tif-2', 'localPath': '../other/tile.tif'})),
+            entities['#run'].update({'object': [{'@id': '#tile.tif'}, {'@id': '#tile.tif-2'}]})))
+        metadata = run_output_metadata(dest, 'tile_cp_masks.ome.tif')
+        assert 'input' not in metadata and metadata['input_count'] == 2
 
     def test_parameters_through_a_link_out_of_the_crate_are_not_read(self, tmp_path):
         dest = run_crate(tmp_path)
@@ -187,7 +221,8 @@ class TestRunOutputMetadata:
             os.symlink(tmp_path / 'secret.yaml', dest / 'parameters.yaml')
         except (OSError, NotImplementedError):
             pytest.skip('symbolic links cannot be made here')
-        assert 'parameters' not in run_output_metadata(dest, 'tile_cp_masks.ome.tif')
+        with pytest.warns(UserWarning, match='not inside'):
+            assert 'parameters' not in run_output_metadata(dest, 'tile_cp_masks.ome.tif')
 
 
 class TestSafety:
@@ -207,6 +242,15 @@ class TestSafety:
             read_crate(dest / CRATE_METADATA_NAME)
         with pytest.raises(ValueError, match='Ambiguous'):
             run_output_metadata(dest, 'tile_cp_masks.ome.tif')
+
+    @pytest.mark.parametrize('content', ['[]', '{}', '{"@graph": [{"@type": "File"}]}', '{"@graph": ["a"]}',
+                                         '{"@graph": {"@id": "./"}}', 'not json'])
+    def test_what_is_not_a_crate_is_refused(self, tmp_path, content):
+        (tmp_path / CRATE_METADATA_NAME).write_text(content)
+        with pytest.raises(ValueError):
+            read_crate(tmp_path / CRATE_METADATA_NAME)
+        with pytest.raises(ValueError):
+            store_metadata(tmp_path)
 
     def test_urls_are_never_fetched(self, tmp_path, monkeypatch):
         def no_network(*args, **kwargs):

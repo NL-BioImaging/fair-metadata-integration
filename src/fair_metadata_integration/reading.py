@@ -6,6 +6,7 @@ names are opened only inside the crate's folder; an id that is a URL is never fe
 """
 from collections.abc import Mapping
 import json
+import warnings
 from pathlib import Path, PurePosixPath
 from urllib.parse import unquote, urlsplit
 
@@ -36,12 +37,16 @@ def crate_metadata_path(root):
 def read_crate(path):
     """The RO-Crate whose ro-crate-metadata.json is *path*, read without fetching or opening anything it names.
 
-    Raises ValueError if the file is larger than ``MAX_CRATE_METADATA_SIZE``, or if entity ids are duplicated or
-    ambiguous.
+    Raises OSError if it cannot be read, and ValueError if it is larger than ``MAX_CRATE_METADATA_SIZE``, is not an
+    RO-Crate's metadata (e.g. not JSON, or without its '@graph' or an entity's '@id'), or if entity ids are
+    duplicated or ambiguous.
     """
     metadata = json.loads(read_limited(path, MAX_CRATE_METADATA_SIZE))
-    identifiers = [entry['@id'] for entry in metadata['@graph']]
-    crate = ROCrate(metadata)
+    try:
+        identifiers = [entry['@id'] for entry in metadata['@graph']]
+        crate = ROCrate(metadata)
+    except (KeyError, TypeError, AttributeError) as error:
+        raise ValueError(f'Not an RO-Crate: {path}: {error!r}') from None
     # ro-crate-py silently replaces a duplicate entity, also one whose id only normalises to the same: refuse it
     if len({crate.resolve_id(value) for value in identifiers}) != len(identifiers):
         raise ValueError('Ambiguous RO-Crate entity IDs')
@@ -97,14 +102,21 @@ def read_limited(path, limit):
 
 
 def crate_file(folder, identifier):
-    """The file the id *identifier* names in the crate in *folder*, or None if it is not inside that folder (a URL,
-    an absolute path, '..', or a link that resolves out of it)."""
+    """The file the id *identifier* names in the crate in *folder*, or None, with a warning, if it is not inside that
+    folder (a URL, an absolute path, '..', or a link that resolves out of it) or cannot be a path there."""
     relative = local_path(identifier) if isinstance(identifier, str) else None
-    if not relative:
+    path = None
+    if relative:
+        try:
+            folder = Path(folder).resolve()
+            path = (folder / relative).resolve()
+        except (OSError, ValueError):
+            # e.g. an id with a null character
+            path = None
+    if path is None or path == folder or not path.is_relative_to(folder):
+        warnings.warn(f'{identifier}: not inside {folder}, not read')
         return None
-    folder = Path(folder).resolve()
-    path = (folder / relative).resolve()
-    return path if path != folder and path.is_relative_to(folder) else None
+    return path
 
 
 def store_metadata(folder):
@@ -125,7 +137,8 @@ def store_metadata(folder):
       mapping of its 'path' in the crate, its 'name', and the 'schema' (a mapping of its 'url', 'name' and
       'version'). The files themselves are not read.
 
-    Raises ValueError for a crate that is too large or ambiguous (see :func:`read_crate`).
+    Raises OSError or ValueError for a crate that cannot be read, is too large, is not an RO-Crate or is ambiguous
+    (see :func:`read_crate`). A file it names outside *folder* is not read, with a warning.
     """
     path = Path(folder) / CRATE_METADATA_NAME
     if not path.is_file():
@@ -133,9 +146,10 @@ def store_metadata(folder):
     crate = read_crate(path)
     root = crate.root_dataset
     metadata = {}
-    license = next(iter(as_list(root.get('license'))), None)
-    if license is not None:
-        metadata['license'] = described(license, ('name',)) if isinstance(license, Entity) else {'url': license}
+    licence_ref = next(iter(as_list(root.get('license'))), None)
+    if licence_ref is not None:
+        metadata['license'] = (described(licence_ref, ('name',)) if isinstance(licence_ref, Entity)
+                               else {'url': licence_ref})
     record = store_record(folder, crate)
     if record:
         metadata['record'] = record
@@ -200,7 +214,9 @@ def run_output_metadata(folder, relative_path):
       'input_count', the number of the run's inputs;
     - 'workflow_id': the BIOMERO workflow the run was, if the crate states it (``biomero:workflowId``).
 
-    Raises ValueError for a crate or parameter values that are too large or ambiguous (see :func:`read_crate`).
+    Raises OSError or ValueError for a crate that cannot be read, is too large, is not an RO-Crate or is ambiguous
+    (see :func:`read_crate`), or for parameter values larger than ``MAX_PARAMETERS_SIZE``. Parameter values that
+    are not valid YAML, or a file outside *folder*, are not read, with a warning (see :func:`run_parameters`).
     """
     output = local_path(str(relative_path).replace('\\', '/'))
     path = Path(folder) / CRATE_METADATA_NAME
@@ -244,25 +260,44 @@ def run_output_metadata(folder, relative_path):
 
 
 def matched_input(output, inputs):
-    """The one of the *inputs* (file names) whose stem is the longest the stem of *output* starts with; None if no
-    stem matches or more than one input has it."""
+    """The one of the *inputs* (file names, one per input) whose stem is the longest the stem of *output* starts
+    with; None if no stem matches or more than one input has it, also two inputs of the same name in different
+    folders."""
     output_stem = artifact_stem(output)
     matches = [name for name in inputs if name and output_stem.startswith(artifact_stem(name))]
     longest = max((len(artifact_stem(name)) for name in matches), default=0)
-    best = {name for name in matches if len(artifact_stem(name)) == longest}
-    return best.pop() if longest and len(best) == 1 else None
+    best = [name for name in matches if len(artifact_stem(name)) == longest]
+    return best[0] if longest and len(best) == 1 else None
 
 
 def run_parameters(folder, crate, run):
     """The parameter values of the *run*, from the file in the crate about it (see :func:`run_output_metadata`);
-    None if there is none, it is outside the crate's folder, or it holds no mapping."""
+    None if there is none, it is outside the crate's folder, or it holds no mapping. A file that is not valid YAML,
+    or uses tags or aliases (YAML's references, which can multiply its size), is warned about and not used: a
+    caller ingesting data need not fail on it. The values are nested as the file nests them: a caller flattening
+    them should still bound what it writes."""
     for entity in crate.data_entities:
-        path = crate_file(folder, entity.id) if about(entity, run) else None
-        if path is not None and path.suffix.lower() in ('.yaml', '.yml', '.json') and path.is_file():
-            values = yaml.safe_load(read_limited(path, MAX_PARAMETERS_SIZE))
+        is_values_file = about(entity, run) and PurePosixPath(entity.id).suffix.lower() in ('.yaml', '.yml', '.json')
+        path = crate_file(folder, entity.id) if is_values_file else None
+        if path is not None and path.is_file():
+            try:
+                values = yaml.load(read_limited(path, MAX_PARAMETERS_SIZE), Loader=PlainLoader)
+            except yaml.YAMLError as error:
+                warnings.warn(f'{path}: not read: {error}')
+                values = None
             if isinstance(values, Mapping):
                 return values
     return None
+
+
+class PlainLoader(yaml.SafeLoader):
+    """YAML's safe loader, refusing aliases (``*name``), so a small file cannot expand into a huge value."""
+
+    def compose_node(self, parent, index):
+        if self.check_event(yaml.AliasEvent):
+            event = self.peek_event()
+            raise yaml.composer.ComposerError(None, None, 'aliases are not read', event.start_mark)
+        return super().compose_node(parent, index)
 
 
 def about(entity, subject):

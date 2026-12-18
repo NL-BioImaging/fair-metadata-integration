@@ -302,8 +302,8 @@ create_ro_crate("crate", config_path, ["data/input.tif"], ["crate/output.ome.zar
 
 ### Reading a crate
 
-Tools that ingest the data (e.g. BIOMERO's importer) read what its crate says
-with one reader:
+One reader is meant for the tools that ingest the data (e.g. BIOMERO's
+importer and shallower) to read what its crate says:
 
 ```python
 from fair_metadata_integration import run_output_metadata, store_metadata
@@ -331,6 +331,10 @@ run_output_metadata("run", "tile_cp_masks.ome.tif")   # run, workflow, software,
   never fetched. `crate_metadata_path`, `input_file_name`,
   `same_input_artifact` and `CRATE_METADATA_NAME` are the reader's parts, for
   tools with rules of their own (e.g. BIOMERO.shallower's).
+- A crate that cannot be read, is too large or is not an RO-Crate raises
+  `OSError` or `ValueError`; parameter values that are not valid YAML (or use
+  tags or aliases), and files outside the crate's folder, are skipped with a
+  warning.
 
 ### Command line
 

@@ -375,16 +375,17 @@ def crate_acquisition(store):
 def packaged_record(crate_folder, graph, root):
     """The URL of the record named by the record file packaged in the crate in *crate_folder* (a fame.json or
     seek.json about its root, e.g. fame-2.json when there were several), from its *graph* (by id); None if there is
-    none or it names none. With several records, the first. A record file outside *crate_folder* is not read."""
+    none or it names none. With several records, the first. A record file outside *crate_folder* is not read,
+    with a warning."""
     from .reading import crate_file
     names = '|'.join(re.escape(os.path.splitext(name)[0]) for name in RECORD_FILE_NAMES)
     pattern = re.compile(rf'({names})(-\d+)?\.json')
     root_id = root.get('@id')
     for identifier, entity in graph.items():
         about = entity.get('about')
-        path = crate_file(crate_folder, identifier)
-        if pattern.fullmatch(os.path.basename(identifier)) and isinstance(about, Mapping) \
-                and about.get('@id') == root_id and path is not None:
+        path = crate_file(crate_folder, identifier) if pattern.fullmatch(os.path.basename(identifier)) \
+            and isinstance(about, Mapping) and about.get('@id') == root_id else None
+        if path is not None:
             try:
                 with open(path, encoding='utf-8') as file:
                     records = read_record_reference(json.load(file))
