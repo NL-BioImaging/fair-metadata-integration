@@ -4,9 +4,11 @@ import os
 import re
 from collections.abc import Mapping
 from pathlib import Path
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import quote, urlsplit
 
 from rocrate.model import ContextEntity
+
+from .reading import entity_path
 
 # The ISA RO-Crate profile of the ARC RO-Crate profiles (built on RO-Crate 1.2)
 ISA_PROFILE_VERSION = '0.1'
@@ -397,11 +399,11 @@ def nested_crate_folders(crate_folder, graph, root_id='./'):
     base = Path(crate_folder).resolve()
     folders = []
     for entity in graph:
-        identifier = entity.get('@id') or ''
-        if (identifier in (root_id, METADATA_FILE_NAME) or identifier.startswith('#')
-                or urlsplit(identifier).scheme):
+        identifier = entity.get('@id')
+        relative = entity_path(identifier) if isinstance(identifier, str) else None
+        if relative is None or identifier in (root_id, METADATA_FILE_NAME):
             continue
-        folder = (base / unquote(identifier)).resolve()
+        folder = (base / relative).resolve()
         if folder != base and folder.is_relative_to(base) and folder.is_dir() and is_nested_crate(folder):
             if folder not in folders:
                 folders.append(folder)

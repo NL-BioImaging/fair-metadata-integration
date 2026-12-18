@@ -154,6 +154,9 @@ person to confirm.
   model (biomero-converter and fair-segmentation write it). The crate itself
   holds the instrument and acquisition time (`#acquisition`) and the conversion
   or processing (`#derivation`).
+- **Reading:** `fmi ingest` reads these crates with one reader, `reading.py`
+  (`store_metadata`, `run_output_metadata`), which treats crate content as
+  untrusted input; BIOMERO.shallower and BIOMERO.importer will use it too.
 - **The BioImage Archive** describes a study with REMBI, which it derives from
   the submitted crate. REMBI has no investigation layer: that exists only in
   SEEK and in the package crate.

@@ -26,6 +26,7 @@ covers which function to use and the common mistakes; look an argument up there 
 | A run's crate from the shell | `create-ro-crate DEST CONFIG --input ... --output ... --parameters ...` |
 | Link data to its SEEK record, or fill a SEEK assay in from a store | `fmi record`, `fmi suggest`, `fmi ingest`, `fmi link-submission` |
 | A crate's preview as images, e.g. for slides | `render_preview(crate, dest)` or `fmi render-preview CRATE DEST` |
+| Read what a store's or a run's crate says, e.g. to ingest its data | `store_metadata(store)`, `run_output_metadata(run_folder, output)` |
 
 Both create functions share one internal step for what every crate gets (licence, ISA record, `isPartOf`, preview),
 then add their own part. Each returns the `rocrate` crate it wrote.
