@@ -7,7 +7,7 @@ import os
 import re
 import warnings
 from collections.abc import Mapping
-from urllib.parse import quote, unquote, urlencode, urljoin, urlsplit
+from urllib.parse import quote, urlencode, urljoin, urlsplit
 from urllib.request import Request, urlopen
 
 from .licenses import COMMON_LICENSES
@@ -344,24 +344,19 @@ def crate_acquisition(store):
     """What the crate of the OME-Zarr *store* says of its acquisition: the 'instrument' (its name) and, from the
     store's first image, its 'pixels_x_y' (e.g. '2048 x 2048'), 'z_stacks', 'channels' and 'timepoints' (those
     known); and the 'record' the store is part of, if it says: its isPartOf, else the record file packaged in it
-    (see :func:`packaged_record`)."""
+    (see :func:`packaged_record`). The crate is read as
+    :func:`~fair_metadata_integration.reading.store_metadata` reads it."""
     from pathlib import Path
 
     from .preview import ome_zarr_details
-    with open(os.path.join(store, 'ro-crate-metadata.json'), encoding='utf-8') as file:
-        graph = {entity['@id']: entity for entity in json.load(file)['@graph']}
+    from .reading import CRATE_METADATA_NAME, store_metadata
+    metadata = store_metadata(store)
+    if metadata is None:
+        raise FileNotFoundError(os.path.join(store, CRATE_METADATA_NAME))
     values = {}
-    root = graph.get('./') or {}
-    part_of = [ref.get('@id') for ref in (root.get('isPartOf') if isinstance(root.get('isPartOf'), list)
-                                          else [root.get('isPartOf')]) if isinstance(ref, Mapping)]
-    if part_of:
-        values['record'] = part_of[0]
-    else:
-        record = packaged_record(store, graph, root)
-        if record:
-            values['record'] = record
-    instrument = ((graph.get('#acquisition') or {}).get('instrument') or {})
-    instrument = graph.get(instrument.get('@id'), {}) if isinstance(instrument, Mapping) else {}
+    if (metadata.get('record') or {}).get('url'):
+        values['record'] = metadata['record']['url']
+    instrument = (metadata.get('acquisition') or {}).get('instrument') or {}
     if instrument.get('name'):
         values['instrument'] = instrument['name']
     image = ((ome_zarr_details(Path(store)) or {}).get('images') or [{}])[0]
@@ -380,25 +375,25 @@ def crate_acquisition(store):
 def packaged_record(crate_folder, graph, root):
     """The URL of the record named by the record file packaged in the crate in *crate_folder* (a fame.json or
     seek.json about its root, e.g. fame-2.json when there were several), from its *graph* (by id); None if there is
-    none or it names none. With several records, the first."""
+    none or it names none. With several records, the first. A record file outside *crate_folder* is not read."""
+    from .reading import crate_file
     names = '|'.join(re.escape(os.path.splitext(name)[0]) for name in RECORD_FILE_NAMES)
     pattern = re.compile(rf'({names})(-\d+)?\.json')
     root_id = root.get('@id')
     for identifier, entity in graph.items():
         about = entity.get('about')
-        if not pattern.fullmatch(os.path.basename(identifier)) or not isinstance(about, Mapping) \
-                or about.get('@id') != root_id:
-            continue
-        path = os.path.join(crate_folder, unquote(identifier))
-        try:
-            with open(path, encoding='utf-8') as file:
-                records = read_record_reference(json.load(file))
-        except (OSError, ValueError) as error:
-            warnings.warn(f'{path}: {error}')
-            continue
-        records = records if isinstance(records, list) else [records]
-        if records and records[0].get('url'):
-            return records[0]['url']
+        path = crate_file(crate_folder, identifier)
+        if pattern.fullmatch(os.path.basename(identifier)) and isinstance(about, Mapping) \
+                and about.get('@id') == root_id and path is not None:
+            try:
+                with open(path, encoding='utf-8') as file:
+                    records = read_record_reference(json.load(file))
+            except (OSError, ValueError) as error:
+                warnings.warn(f'{path}: {error}')
+                records = []
+            records = records if isinstance(records, list) else [records]
+            if records and records[0].get('url'):
+                return records[0]['url']
     return None
 
 
