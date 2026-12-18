@@ -1233,7 +1233,7 @@ no such file: its records are the investigation's.</p>
 
 
 <h2 id="fair_metadata_integration.create_zarr_ro_crate" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">create_zarr_ro_crate</span><span class="p">(</span><span class="n">store_path</span><span class="p">,</span> <span class="n">metadata_paths</span><span class="o">=</span><span class="p">(),</span> <span class="n">metadata_conforms_to</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">ome_version</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">gen_preview</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">source_paths</span><span class="o">=</span><span class="p">(),</span> <span class="n">acquisition_metadata</span><span class="o">=</span><span class="p">(),</span> <span class="n">derivation</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">measurements</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">license</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">part_of</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">investigation</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">find_record</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">create_zarr_ro_crate</span><span class="p">(</span><span class="n">store_path</span><span class="p">,</span> <span class="n">metadata_paths</span><span class="o">=</span><span class="p">(),</span> <span class="n">metadata_conforms_to</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">ome_version</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">gen_preview</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">source_paths</span><span class="o">=</span><span class="p">(),</span> <span class="n">acquisition_metadata</span><span class="o">=</span><span class="p">(),</span> <span class="n">derivation</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">measurements</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">license</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">part_of</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">investigation</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">find_record</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">correlation</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
 
 </h2>
 
@@ -1251,16 +1251,23 @@ or else the one the store states. <em>description</em> defaults to what the stor
 optionally its 'name' and 'version'.</p>
 <p>Where the store came from: <em>source_paths</em> are the images it was made from, which it is
 based on, each a path or a group of paths as for <code>create_ro_crate</code>;
-<em>acquisition_metadata</em> is the metadata of (some of) those images, as mappings, in which the instrument and acquisition times are looked up; <em>derivation</em> is how it was
-made from them, as a mapping of its 'name', and optionally its 'software' (a mapping of
-'name', 'url' and 'version'), 'start_time' and 'end_time'; <em>measurements</em> map the names
-of values measured on it to a value, or to a mapping of its 'value', 'description' and 'unit'.</p>
+<em>acquisition_metadata</em> is the metadata of (some of) those images, as mappings, in which the
+instrument and acquisition times are looked up; <em>derivation</em> is how it was made from them,
+as a mapping of its 'name', and optionally its 'software' (a mapping of 'name', 'url' and
+'version'), 'start_time' and 'end_time'; <em>measurements</em> map the names
+of values measured on it to a value, or to a mapping of its 'value', 'description', 'unit' and 'unit_code'
+(an IRI, e.g. of a UO unit).</p>
+<p><em>correlation</em> is how images were correlated (REMBI's image correlation): a mapping of a step, or a list of
+them in order, each with its 'name', and optionally its 'images' (a mapping of each role, e.g. 'fixed' and
+'moving', to the image: a path or URL, or <em>store_path</em> for the store itself), 'landmarks', 'software',
+'method', 'transform', 'error', 'start_time' and 'end_time'; see
+<code>~fair_metadata_integration.provenance.add_correlation</code>.</p>
 <p><em>part_of</em> and <em>find_record</em> are as for <code>create_ro_crate</code>, the record file being looked
 for next to the sources.</p>
 <p><em>investigation</em> is as for <code>create_ro_crate</code>: with <em>investigation</em>,
 the store's crate is also the package of a single conversion, an ISA investigation in a
 flat folder. Its root is the store, so an assay need not list data: one that lists none
-mentions how the store was made (its acquisition and derivation).</p>
+mentions how the store was made (its acquisition and derivation) and its correlation.</p>
 
 
     </div>
@@ -1624,6 +1631,11 @@ writes it) says of its data; None if <em>folder</em> has no crate.</p>
   'start_time' and 'end_time';</li>
 <li>'derivation': from how it was made (<code>#derivation</code>), its 'name', 'description', 'software' (a mapping of
   its 'name', 'version' and 'url'), 'start_time', 'end_time', and the names of the 'sources' it is based on;</li>
+<li>'correlation': how images were correlated (<code>#correlation</code>, or <code>#correlation-1</code>, <code>#correlation-2</code>...),
+  a list of its steps in order, each a mapping of its 'name', 'images' (each a mapping of its 'role', 'name',
+  and its 'path' (see <code>entity_path</code>) or 'url'), 'landmarks' and 'transform' (a file as an image, or a
+  mapping of its 'value'), 'software', 'method', 'error' (a mapping of its 'name', 'value', 'unit' and
+  'unit_code'), 'start_time' and 'end_time';</li>
 <li>'metadata_files': the files about it that conform to a schema (e.g. acquisition-metadata.yaml), each a
   mapping of its 'path' in the crate, its 'name', and the 'schema' (a mapping of its 'url', 'name' and
   'version'). The files themselves are not read.</li>

@@ -835,7 +835,41 @@ The metadata files must be in the store; they are <code>about</code> the store.
   the sources as <code>object</code>, the store as <code>result</code> and the software as
   <code>instrument</code>; its end time is the store's <code>datePublished</code>.</li>
 <li><code>measurements</code> — values measured on the store, as <code>PropertyValue</code>s of its
-  <code>variableMeasured</code>: a value, or a <code>dict</code> of its <code>value</code>, <code>description</code> and <code>unit</code>.</li>
+  <code>variableMeasured</code>: a value, or a <code>dict</code> of its <code>value</code>, <code>description</code>, <code>unit</code>
+  (its <code>unitText</code>) and <code>unit_code</code> (its <code>unitCode</code>, an IRI such as UO's
+  <code>http://purl.obolibrary.org/obo/UO_0000017</code> for micrometre).</li>
+</ul>
+<p>How images were correlated (REMBI's <em>Image correlation</em>), e.g. a light
+microscopy image registered to an EM volume, a manual affine and then an
+automated rigid fit:</p>
+<div class="highlight"><pre><span></span><code><span class="n">create_zarr_ro_crate</span><span class="p">(</span>
+    <span class="s2">"fib-sem.ome.zarr"</span><span class="p">,</span>
+    <span class="n">correlation</span><span class="o">=</span><span class="p">[</span>
+        <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"Manual affine"</span><span class="p">,</span> <span class="s2">"images"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"fixed"</span><span class="p">:</span> <span class="s2">"fib-sem.ome.zarr"</span><span class="p">,</span> <span class="s2">"moving"</span><span class="p">:</span> <span class="s2">"lm/airyscan.czi"</span><span class="p">},</span>
+         <span class="s2">"landmarks"</span><span class="p">:</span> <span class="s2">"landmarks.csv"</span><span class="p">,</span> <span class="s2">"method"</span><span class="p">:</span> <span class="s2">"manual affine"</span><span class="p">,</span> <span class="s2">"software"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"BigWarp"</span><span class="p">},</span>
+         <span class="s2">"transform"</span><span class="p">:</span> <span class="s2">"fib-sem.ome.zarr/affine.json"</span><span class="p">},</span>
+        <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"Rigid fit"</span><span class="p">,</span> <span class="s2">"images"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"fixed"</span><span class="p">:</span> <span class="s2">"fib-sem.ome.zarr"</span><span class="p">,</span> <span class="s2">"moving"</span><span class="p">:</span> <span class="s2">"lm/airyscan.czi"</span><span class="p">},</span>
+         <span class="s2">"landmarks"</span><span class="p">:</span> <span class="s2">"mitochondria as landmarks"</span><span class="p">,</span> <span class="s2">"method"</span><span class="p">:</span> <span class="s2">"automated rigid fit"</span><span class="p">,</span>
+         <span class="s2">"software"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"napari-clemreg"</span><span class="p">},</span>
+         <span class="s2">"transform"</span><span class="p">:</span> <span class="s2">"zarr.json#/attributes/ome/coordinateTransformations/0"</span><span class="p">,</span>
+         <span class="s2">"error"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"value"</span><span class="p">:</span> <span class="mf">0.15</span><span class="p">,</span> <span class="s2">"unit"</span><span class="p">:</span> <span class="s2">"µm"</span><span class="p">,</span> <span class="s2">"unit_code"</span><span class="p">:</span> <span class="s2">"http://purl.obolibrary.org/obo/UO_0000017"</span><span class="p">},</span>
+         <span class="s2">"end_time"</span><span class="p">:</span> <span class="s2">"2026-11-05T16:00:00"</span><span class="p">},</span>
+    <span class="p">],</span>
+<span class="p">)</span>
+</code></pre></div>
+<ul>
+<li><code>correlation</code> — a <code>dict</code> of one step, or a list of steps in order: a
+  <code>CreateAction</code> each, <code>#correlation</code> for one step, else <code>#correlation-1</code>,
+  <code>#correlation-2</code>… Its <code>object</code> is each image of <code>images</code> (a role, e.g.
+  <code>fixed</code> or <code>moving</code>, to a path or URL; the store's own path for the store) in
+  a schema.org <code>Role</code> (<code>roleName</code>, and the image as its <code>object</code>), and the
+  <code>landmarks</code>; its <code>instrument</code> the <code>software</code> and the <code>method</code> (a <code>HowTo</code>);
+  its <code>result</code> the <code>transform</code> and the <code>error</code> (a <code>PropertyValue</code>
+  <code>&lt;id&gt;-error</code>, given as a measurement, default name <code>registration error</code>).
+  <code>landmarks</code> and <code>transform</code> are files (described as above, also outside the
+  crate) when they are an existing path or a URL, else text (a
+  <code>PropertyValue</code>), e.g. where in the store the OME-Zarr coordinate
+  transformation is. <code>start_time</code> and <code>end_time</code> are its times.</li>
 </ul>
 <h2 id="packaging-a-study-an-isa-investigation">Packaging a study: an ISA investigation</h2>
 <p>The folder uploaded to an archive (e.g. the BioImage Archive) can be described
@@ -872,7 +906,7 @@ FAIRDOM SEEK, become their <code>sameAs</code>.</p>
   crate's folder, or absolute.</li>
 <li><strong>A single conversion</strong>: <code>create_zarr_ro_crate(store, ..., investigation=...)</code>
   makes the store's crate the package; an assay given no data then <code>mentions</code>
-  the store's acquisition and derivation.</li>
+  the store's acquisition, derivation and correlation.</li>
 <li><strong>Data outside the folder</strong> is referenced as described above (<code>localPath</code> or
   its URL).</li>
 <li><code>investigation_from_seek(url, token=None)</code> reads an investigation, its
@@ -970,15 +1004,17 @@ from the values the run used, and write those values as its parameters file:</p>
 importer and shallower) to read what its crate says (the concept is credited to Torec Luik):</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">fair_metadata_integration</span><span class="w"> </span><span class="kn">import</span> <span class="n">run_output_metadata</span><span class="p">,</span> <span class="n">store_metadata</span>
 
-<span class="n">store_metadata</span><span class="p">(</span><span class="s2">"tile.ome.zarr"</span><span class="p">)</span>      <span class="c1"># licence, record, acquisition, derivation, metadata files</span>
+<span class="n">store_metadata</span><span class="p">(</span><span class="s2">"tile.ome.zarr"</span><span class="p">)</span>      <span class="c1"># licence, record, acquisition, derivation, correlation, metadata files</span>
 <span class="n">run_output_metadata</span><span class="p">(</span><span class="s2">"run"</span><span class="p">,</span> <span class="s2">"tile_cp_masks.ome.tif"</span><span class="p">)</span>   <span class="c1"># run, workflow, software, parameters, inputs</span>
 </code></pre></div>
 <ul>
 <li><code>store_metadata(folder)</code> reads the crate in a store (as
   <code>create_zarr_ro_crate</code> writes it): its <code>license</code>, the ISA <code>record</code>
   (<code>isPartOf</code>, else the packaged record file), the <code>acquisition</code> (instrument,
-  times), the <code>derivation</code> (name, software, times, <code>sources</code>) and the
-  <code>metadata_files</code> that conform to a schema, as plain mappings; None without a
+  times), the <code>derivation</code> (name, software, times, <code>sources</code>), the
+  <code>correlation</code> (its steps: name, <code>images</code> with their <code>role</code>, <code>landmarks</code>,
+  <code>software</code>, <code>method</code>, <code>transform</code>, <code>error</code> with its <code>unit</code> and <code>unit_code</code>,
+  times) and the <code>metadata_files</code> that conform to a schema, as plain mappings; None without a
   crate. A key is there only when the crate states it.</li>
 <li><code>run_output_metadata(folder, relative_path)</code> reads a run's crate (as
   <code>create_ro_crate</code> writes it) for one of its outputs: the <code>run</code>, <code>workflow</code>,
