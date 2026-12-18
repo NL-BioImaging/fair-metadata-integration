@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../images/fmi-logo32.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -55,7 +55,7 @@
     
       <link rel="stylesheet" href="../assets/_mkdocstrings.css">
     
-    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -461,6 +461,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#fair_metadata_integration.entity_path" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        entity_path
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#fair_metadata_integration.find_record_file" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -560,6 +571,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#fair_metadata_integration.read_crate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        read_crate
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#fair_metadata_integration.record_from_folder" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -575,6 +597,28 @@
     <span class="md-ellipsis">
       
         render_preview
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.run_output_metadata" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        run_output_metadata
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.store_metadata" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        store_metadata
       
     </span>
   </a>
@@ -786,6 +830,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#fair_metadata_integration.entity_path" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        entity_path
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#fair_metadata_integration.find_record_file" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -885,6 +940,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#fair_metadata_integration.read_crate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        read_crate
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#fair_metadata_integration.record_from_folder" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -900,6 +966,28 @@
     <span class="md-ellipsis">
       
         render_preview
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.run_output_metadata" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        run_output_metadata
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.store_metadata" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        store_metadata
       
     </span>
   </a>
@@ -1079,7 +1167,8 @@ platform.</p>
         <p>What the crate of the OME-Zarr <em>store</em> says of its acquisition: the 'instrument' (its name) and, from the
 store's first image, its 'pixels_x_y' (e.g. '2048 x 2048'), 'z_stacks', 'channels' and 'timepoints' (those
 known); and the 'record' the store is part of, if it says: its isPartOf, else the record file packaged in it
-(see <code>packaged_record</code>).</p>
+(see <code>packaged_record</code>). The crate is read as
+<code>~fair_metadata_integration.reading.store_metadata</code> reads it.</p>
 
 
     </div>
@@ -1190,6 +1279,30 @@ mentions how the store was made (its acquisition and derivation).</p>
     <div class="doc doc-contents ">
 
         <p>Return a display-only entry for one value: shown, but not passed to the command.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="fair_metadata_integration.entity_path" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">entity_path</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">name_only</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>The crate-relative POSIX path an entity id <em>value</em> names (percent-decoded, normalised, without a trailing
+'/'; '.' for the crate root), or None if it is not a plain relative path inside the crate: a URL or any id with
+a scheme, host, query or fragment, an absolute path, a Windows path, or one with a '..' component (which could
+leave the crate).</p>
+<p><em>value</em> may also be an entity: the path its id names, or, for a file described outside the crate (a '#' id),
+its localPath. With <em>name_only</em>, only the last component of the path (its file name); for a '#' id without a
+localPath, its name.</p>
 
 
     </div>
@@ -1382,6 +1495,28 @@ file. Run again, it finds the data file it made and adds only the assays not yet
 <div class="doc doc-object doc-function">
 
 
+<h2 id="fair_metadata_integration.read_crate" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">read_crate</span><span class="p">(</span><span class="n">location</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>The RO-Crate describing <em>location</em>: its metadata file (ro-crate-metadata.json, or another .json file), or a
+store, file or folder, whose crate is the one in its parent folder, else the one inside it (a store's own crate);
+None if there is none. The metadata file is read up to MAX_CRATE_METADATA_SIZE. Raises ValueError if it is
+larger, not JSON, not an RO-Crate graph, or if two of its entities have ids that resolve to the same entity (the
+RO-Crate library would silently keep only one of them).</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
 <h2 id="fair_metadata_integration.record_from_folder" class="doc doc-heading">
             <code class="highlight language-python"><span class="n">record_from_folder</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">names</span><span class="o">=</span><span class="n">RECORD_FILE_NAMES</span><span class="p">)</span></code>
 
@@ -1425,6 +1560,76 @@ its metadata does not describe.</p>
 <p><em>scale</em> is the number of pixels per CSS pixel (3: about 290 dpi on a slide), lowered for a part too tall for
 the browser to capture at it; <em>width</em> is the width of the page in CSS pixels. <em>browser</em> is the path of a
 Chromium-based browser (Edge, Chrome or Chromium), by default the one found on the PATH or in its usual folder.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="fair_metadata_integration.run_output_metadata" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">run_output_metadata</span><span class="p">(</span><span class="n">folder</span><span class="p">,</span> <span class="n">relative_path</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>What the run crate in <em>folder</em> (as <code>~fair_metadata_integration.create_ro_crate</code> writes it for a run of
+a workflow) says of its output at <em>relative_path</em> (relative to <em>folder</em>, e.g. 'tile_cp_masks.ome.tif'); None if
+<em>folder</em> has no crate, it describes no run (<code>#run</code>), or it does not list that output as a result of the run
+or a part of the crate.</p>
+<p>A mapping of what the crate states, each key only when it does:</p>
+<ul>
+<li>'output': <em>relative_path</em>, normalised;</li>
+<li>'run': the run's 'name', 'start_time' and 'end_time';</li>
+<li>'workflow': the workflow (the crate's mainEntity), a mapping of its 'path' in the crate, 'name' and
+  'description';</li>
+<li>'software': what implements the workflow, a mapping of its 'name', 'version' and 'url';</li>
+<li>'parameters': the run's parameter values, as the file about the run holds them (e.g. parameters.yaml);</li>
+<li>'inputs': the paths of the run's inputs (see <code>entity_path</code>): in the crate, or, for an input outside it,
+  its localPath.</li>
+</ul>
+<p>Raises OSError or ValueError for a crate that cannot be read, is too large, is not an RO-Crate or is ambiguous
+(see <code>read_crate</code>), or for parameter values larger than <code>MAX_PARAMETERS_SIZE</code>. Parameter values that
+are not valid YAML, or a file outside <em>folder</em>, are not read, with a warning (see <code>run_parameters</code>).</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="fair_metadata_integration.store_metadata" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">store_metadata</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>What the crate in <em>folder</em> (e.g. an OME-Zarr store, as <code>~fair_metadata_integration.create_zarr_ro_crate</code>
+writes it) says of its data; None if <em>folder</em> has no crate.</p>
+<p>A mapping of what the crate states, each key only when it does:</p>
+<ul>
+<li>'license': the license of its content, a mapping of its 'url' and 'name';</li>
+<li>'record': the ISA record it belongs to, a mapping of its 'url', 'name' and 'source': 'isPartOf' (stated by
+  the root) or 'record file' (named in the fame.json or seek.json packaged in it);</li>
+<li>'acquisition': from its acquisition (<code>#acquisition</code>), the 'instrument' (a mapping of its 'name',
+  'manufacturer', 'model' and 'serial_number'; the model is its name when not stated apart) and the
+  'start_time' and 'end_time';</li>
+<li>'derivation': from how it was made (<code>#derivation</code>), its 'name', 'description', 'software' (a mapping of
+  its 'name', 'version' and 'url'), 'start_time', 'end_time', and the names of the 'sources' it is based on;</li>
+<li>'metadata_files': the files about it that conform to a schema (e.g. acquisition-metadata.yaml), each a
+  mapping of its 'path' in the crate, its 'name', and the 'schema' (a mapping of its 'url', 'name' and
+  'version'). The files themselves are not read.</li>
+</ul>
+<p>Raises OSError or ValueError for a crate that cannot be read, is too large, is not an RO-Crate or is ambiguous
+(see <code>read_crate</code>). A file it names outside <em>folder</em> is not read, with a warning.</p>
 
 
     </div>

@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../images/fmi-logo32.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -55,7 +55,7 @@
     
       <link rel="stylesheet" href="../assets/_mkdocstrings.css">
     
-    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -390,6 +390,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#reading-a-crate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reading a crate
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#command-line" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -587,6 +598,17 @@
     <span class="md-ellipsis">
       
         Helpers for writing a run's files
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#reading-a-crate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reading a crate
       
     </span>
   </a>
@@ -942,6 +964,40 @@ from the values the run used, and write those values as its parameters file:</p>
 <li><code>write_parameters</code> writes possibly nested values to <code>parameters.yaml</code>
   (<code>PARAMETERS_FILE_NAME</code>), with values YAML cannot hold (e.g. paths) as text;
   <code>plain_value</code> and <code>write_yaml</code> do this for any data.</li>
+</ul>
+<h2 id="reading-a-crate">Reading a crate</h2>
+<p>One reader is meant for the tools that ingest the data (e.g. BIOMERO's
+importer and shallower) to read what its crate says:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">fair_metadata_integration</span><span class="w"> </span><span class="kn">import</span> <span class="n">run_output_metadata</span><span class="p">,</span> <span class="n">store_metadata</span>
+
+<span class="n">store_metadata</span><span class="p">(</span><span class="s2">"tile.ome.zarr"</span><span class="p">)</span>      <span class="c1"># licence, record, acquisition, derivation, metadata files</span>
+<span class="n">run_output_metadata</span><span class="p">(</span><span class="s2">"run"</span><span class="p">,</span> <span class="s2">"tile_cp_masks.ome.tif"</span><span class="p">)</span>   <span class="c1"># run, workflow, software, parameters, input</span>
+</code></pre></div>
+<ul>
+<li><code>store_metadata(folder)</code> reads the crate in a store (as
+  <code>create_zarr_ro_crate</code> writes it): its <code>license</code>, the ISA <code>record</code>
+  (<code>isPartOf</code>, else the packaged record file), the <code>acquisition</code> (instrument,
+  times), the <code>derivation</code> (name, software, times, <code>sources</code>) and the
+  <code>metadata_files</code> that conform to a schema, as plain mappings; None without a
+  crate. A key is there only when the crate states it.</li>
+<li><code>run_output_metadata(folder, relative_path)</code> reads a run's crate (as
+  <code>create_ro_crate</code> writes it) for one of its outputs: the <code>run</code>, <code>workflow</code>,
+  <code>software</code>, <code>parameters</code> (from <code>parameters.yaml</code>) and the paths of its
+  <code>inputs</code>; None when the crate does not list that output.</li>
+<li>Crate content is untrusted: a crate and its <code>parameters.yaml</code> are read only
+  up to a size, a crate with ambiguous entity ids is refused, a file a crate
+  names is opened only inside its folder (<code>entity_path</code> refuses URLs, absolute
+  paths and <code>..</code>), and URLs are never fetched.</li>
+<li><code>read_crate(location)</code> reads the crate of a metadata file, or of a store,
+  file or folder (the crate in its parent folder, else the one inside it; None
+  without one), with these checks. <code>entity_path(value, name_only=False)</code> gives
+  the path in the crate an entity id names, or for an entity the path of its id
+  or, for a file outside the crate, its <code>localPath</code>; with <code>name_only</code>, just the
+  file name.</li>
+<li>A crate that cannot be read, is too large or is not an RO-Crate raises
+  <code>OSError</code> or <code>ValueError</code>; parameter values that are not valid YAML (or use
+  tags or aliases), and files outside the crate's folder, are skipped with a
+  warning.</li>
 </ul>
 <h2 id="command-line">Command line</h2>
 <p>A run's crate is available as the <code>create-ro-crate</code> command (or
