@@ -300,6 +300,38 @@ create_ro_crate("crate", config_path, ["data/input.tif"], ["crate/output.ome.zar
   (`PARAMETERS_FILE_NAME`), with values YAML cannot hold (e.g. paths) as text;
   `plain_value` and `write_yaml` do this for any data.
 
+### Reading a crate
+
+Tools that ingest the data (e.g. BIOMERO's importer) read what its crate says
+with one reader:
+
+```python
+from fair_metadata_integration import run_output_metadata, store_metadata
+
+store_metadata("tile.ome.zarr")      # licence, record, acquisition, derivation, metadata files
+run_output_metadata("run", "tile_cp_masks.ome.tif")   # run, workflow, software, parameters, input
+```
+
+- `store_metadata(folder)` reads the crate in a store (as
+  `create_zarr_ro_crate` writes it): its `license`, the ISA `record`
+  (`isPartOf`, else the packaged record file), the `acquisition` (instrument,
+  times), the `derivation` (name, software, times, `sources`) and the
+  `metadata_files` that conform to a schema, as plain mappings; None without a
+  crate. A key is there only when the crate states it.
+- `run_output_metadata(folder, relative_path)` reads a run's crate (as
+  `create_ro_crate` writes it) for one of its outputs: the `run`, `workflow`,
+  `software`, `parameters` (from `parameters.yaml`), the `input` it was made
+  from (the input whose name the output's starts with, see `artifact_stem`;
+  else `input_count`) and a BIOMERO `workflow_id`; None when the crate does not
+  list that output.
+- Crate content is untrusted: `read_crate` refuses a crate larger than
+  `MAX_CRATE_METADATA_SIZE` or with ambiguous entity ids, `parameters.yaml` is
+  read up to `MAX_PARAMETERS_SIZE`, a file a crate names is opened only inside
+  its folder (`local_path` refuses URLs, absolute paths and `..`), and URLs are
+  never fetched. `crate_metadata_path`, `input_file_name`,
+  `same_input_artifact` and `CRATE_METADATA_NAME` are the reader's parts, for
+  tools with rules of their own (e.g. BIOMERO.shallower's).
+
 ### Command line
 
 A run's crate is available as the `create-ro-crate` command (or
