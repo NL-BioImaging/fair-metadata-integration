@@ -71,6 +71,12 @@ The crate goes into the store itself; only its crate files are written there. Th
 acquisition metadata's manufacturer, model and serial number, and its times from `AcquisitionDate`,
 `DateTimeOriginal` or a TIFF `DateTime`.
 
+Images registered to each other (REMBI's image correlation) are `correlation=`: a step, or a list of steps in order,
+each with its `name`, `images` (a role such as `fixed` or `moving` to a path; the store's path for the store),
+`landmarks` (a file or a description), `software`, `method`, `transform` (a file, or where the OME-Zarr coordinate
+transformation is), `error` (a measurement) and times. A measurement can give its `unit_code` (an IRI, e.g. UO's) next
+to its `unit`.
+
 ## Packaging a study
 
 ```python

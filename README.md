@@ -160,7 +160,43 @@ create_zarr_ro_crate(
   the sources as `object`, the store as `result` and the software as
   `instrument`; its end time is the store's `datePublished`.
 - `measurements` — values measured on the store, as `PropertyValue`s of its
-  `variableMeasured`: a value, or a `dict` of its `value`, `description` and `unit`.
+  `variableMeasured`: a value, or a `dict` of its `value`, `description`, `unit`
+  (its `unitText`) and `unit_code` (its `unitCode`, an IRI such as UO's
+  `http://purl.obolibrary.org/obo/UO_0000017` for micrometre).
+
+How images were correlated (REMBI's *Image correlation*), e.g. a light
+microscopy image registered to an EM volume, a manual affine and then an
+automated rigid fit:
+
+```python
+create_zarr_ro_crate(
+    "fib-sem.ome.zarr",
+    correlation=[
+        {"name": "Manual affine", "images": {"fixed": "fib-sem.ome.zarr", "moving": "lm/airyscan.czi"},
+         "landmarks": "landmarks.csv", "method": "manual affine", "software": {"name": "BigWarp"},
+         "transform": "fib-sem.ome.zarr/affine.json"},
+        {"name": "Rigid fit", "images": {"fixed": "fib-sem.ome.zarr", "moving": "lm/airyscan.czi"},
+         "landmarks": "mitochondria as landmarks", "method": "automated rigid fit",
+         "software": {"name": "napari-clemreg"},
+         "transform": "zarr.json#/attributes/ome/coordinateTransformations/0",
+         "error": {"value": 0.15, "unit": "µm", "unit_code": "http://purl.obolibrary.org/obo/UO_0000017"},
+         "end_time": "2026-11-05T16:00:00"},
+    ],
+)
+```
+
+- `correlation` — a `dict` of one step, or a list of steps in order: a
+  `CreateAction` each, `#correlation` for one step, else `#correlation-1`,
+  `#correlation-2`… Its `object` is each image of `images` (a role, e.g.
+  `fixed` or `moving`, to a path or URL; the store's own path for the store) in
+  a schema.org `Role` (`roleName`, and the image as its `object`), and the
+  `landmarks`; its `instrument` the `software` and the `method` (a `HowTo`);
+  its `result` the `transform` and the `error` (a `PropertyValue`
+  `<id>-error`, given as a measurement, default name `registration error`).
+  `landmarks` and `transform` are files (described as above, also outside the
+  crate) when they are an existing path or a URL, else text (a
+  `PropertyValue`), e.g. where in the store the OME-Zarr coordinate
+  transformation is. `start_time` and `end_time` are its times.
 
 ### Packaging a study: an ISA investigation
 
@@ -200,7 +236,7 @@ create_ro_crate("package", investigation=investigation,
   crate's folder, or absolute.
 - **A single conversion**: `create_zarr_ro_crate(store, ..., investigation=...)`
   makes the store's crate the package; an assay given no data then `mentions`
-  the store's acquisition and derivation.
+  the store's acquisition, derivation and correlation.
 - **Data outside the folder** is referenced as described above (`localPath` or
   its URL).
 - `investigation_from_seek(url, token=None)` reads an investigation, its
@@ -308,15 +344,17 @@ importer and shallower) to read what its crate says (the concept is credited to 
 ```python
 from fair_metadata_integration import run_output_metadata, store_metadata
 
-store_metadata("tile.ome.zarr")      # licence, record, acquisition, derivation, metadata files
+store_metadata("tile.ome.zarr")      # licence, record, acquisition, derivation, correlation, metadata files
 run_output_metadata("run", "tile_cp_masks.ome.tif")   # run, workflow, software, parameters, inputs
 ```
 
 - `store_metadata(folder)` reads the crate in a store (as
   `create_zarr_ro_crate` writes it): its `license`, the ISA `record`
   (`isPartOf`, else the packaged record file), the `acquisition` (instrument,
-  times), the `derivation` (name, software, times, `sources`) and the
-  `metadata_files` that conform to a schema, as plain mappings; None without a
+  times), the `derivation` (name, software, times, `sources`), the
+  `correlation` (its steps: name, `images` with their `role`, `landmarks`,
+  `software`, `method`, `transform`, `error` with its `unit` and `unit_code`,
+  times) and the `metadata_files` that conform to a schema, as plain mappings; None without a
   crate. A key is there only when the crate states it.
 - `run_output_metadata(folder, relative_path)` reads a run's crate (as
   `create_ro_crate` writes it) for one of its outputs: the `run`, `workflow`,

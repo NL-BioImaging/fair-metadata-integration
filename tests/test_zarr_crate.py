@@ -165,6 +165,7 @@ class TestCreateZarrRoCrate:
 OME_METADATA = {'Instrument': {'Microscope': {'Manufacturer': 'Zeiss', 'Model': 'Crossbeam', 'SerialNumber': 1234}},
                 'Image': {'Name': 'tile', 'AcquisitionDate': '2026-01-02T03:04:05'}}
 TIFF_METADATA = {'Make': 'FEI', 'Model': 'Helios', 'DateTime': '2026:01:02 04:00:00'}
+UO_MICROMETRE = 'http://purl.obolibrary.org/obo/UO_0000017'
 SOFTWARE = {'name': 'muvis-align', 'url': 'https://github.com/ccp-volume-em/muvis-align', 'version': '1.2'}
 
 
@@ -178,7 +179,8 @@ class TestStoreProvenance:
         create_zarr_ro_crate(store, source_paths=source_paths, acquisition_metadata=[OME_METADATA, TIFF_METADATA],
                              derivation={'name': 'Fusion to OME-Zarr', 'software': SOFTWARE,
                                          'end_time': '2026-11-05T16:00:00'},
-                             measurements={'ncc': 0.75, 'nmi': {'value': 0.5, 'description': 'Registration nmi'}},
+                             measurements={'ncc': 0.75, 'nmi': {'value': 0.5, 'description': 'Registration nmi'},
+                                           'error': {'value': 0.2, 'unit': 'µm', 'unit_code': UO_MICROMETRE}},
                              gen_preview=False)
 
         entities = read_entities(store)
@@ -209,10 +211,13 @@ class TestStoreProvenance:
         assert derivation['object'] == sources
         assert derivation['result'] == {'@id': './'}
 
-        assert root['variableMeasured'] == [{'@id': '#measurement-ncc'}, {'@id': '#measurement-nmi'}]
+        assert root['variableMeasured'] == [{'@id': '#measurement-ncc'}, {'@id': '#measurement-nmi'},
+                                            {'@id': '#measurement-error'}]
         assert entities['#measurement-ncc'] == {'@id': '#measurement-ncc', '@type': 'PropertyValue',
                                                 'name': 'ncc', 'value': 0.75}
         assert entities['#measurement-nmi']['description'] == 'Registration nmi'
+        assert (entities['#measurement-error']['unitText'], entities['#measurement-error']['unitCode']) == (
+            'µm', UO_MICROMETRE)
 
     @pytest.mark.parametrize('list_file', [None, 'sources.csv'])
     def test_group_of_sources_is_a_dataset(self, tmp_path, list_file):

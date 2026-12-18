@@ -108,6 +108,43 @@ class TestStoreMetadata:
         assert metadata['record'] == {'url': f'{SEEK}/assays/47', 'name': 'Plates', 'source': 'isPartOf'}
         assert metadata['acquisition']['instrument']['manufacturer'] == 'Leica Microsystems'
 
+    def test_correlation(self, tmp_path):
+        # CLEM: an Airyscan image (moving) registered to the FIB-SEM store (fixed), a manual affine then a rigid fit
+        store = make_ome_zarr_v3(tmp_path / 'fib-sem.ome.zarr')
+        (store / 'affine.json').write_text('{}')
+        moving, landmarks = tmp_path / 'lm' / 'airyscan.czi', tmp_path / 'landmarks.csv'
+        moving.parent.mkdir()
+        moving.write_bytes(b'CZI')
+        landmarks.write_text('x,y,z\n')
+        um = {'unit': 'µm', 'unit_code': 'http://purl.obolibrary.org/obo/UO_0000017'}
+        images = {'fixed': store, 'moving': moving}
+        create_zarr_ro_crate(store, gen_preview=False, find_record=False, correlation=[
+            {'name': 'Manual affine', 'images': images, 'landmarks': landmarks, 'method': 'manual affine',
+             'software': {'name': 'BigWarp'}, 'transform': store / 'affine.json', 'start_time': START},
+            {'name': 'Rigid fit', 'images': images, 'landmarks': 'mitochondria as landmarks',
+             'software': {'name': 'napari-clemreg', 'version': '0.2'}, 'method': 'automated rigid fit',
+             'transform': 'zarr.json#/attributes/ome/coordinateTransformations/0',
+             'error': {'value': 0.15, **um}, 'end_time': END}])
+
+        entities = {entity.id: entity for entity in read_crate(store).get_entities()}
+        assert entities['#correlation-1-fixed'].type == 'Role'
+        assert entities['#correlation-1-fixed']['object'].id == './'
+        assert entities['#landmarks.csv']['localPath'] == '../landmarks.csv'
+        steps = store_metadata(store)['correlation']
+        assert [step['name'] for step in steps] == ['Manual affine', 'Rigid fit']
+        first, second = steps
+        assert first['images'] == [{'role': 'fixed', 'name': 'fib-sem', 'path': '.'},
+                                   {'role': 'moving', 'name': 'airyscan.czi', 'path': '../lm/airyscan.czi'}]
+        assert first['landmarks'] == {'name': 'landmarks.csv', 'path': '../landmarks.csv'}
+        assert first['transform'] == {'name': 'affine.json', 'path': 'affine.json'}
+        assert (first['method'], first['software']) == ('manual affine', {'name': 'BigWarp'})
+        assert first['start_time'] == START.astimezone().isoformat(timespec='seconds')
+        assert second['landmarks'] == {'value': 'mitochondria as landmarks'}
+        assert second['transform'] == {'value': 'zarr.json#/attributes/ome/coordinateTransformations/0'}
+        assert second['software'] == {'name': 'napari-clemreg', 'version': '0.2'}
+        assert second['error'] == {'name': 'registration error', 'value': 0.15, **um}
+        assert 'correlation' not in store_metadata(converted_store(tmp_path))
+
     def test_older_crate_and_no_crate(self, tmp_path):
         store = make_ome_zarr_v3(tmp_path / 'old.ome.zarr')
         create_zarr_ro_crate(store, gen_preview=False, find_record=False)

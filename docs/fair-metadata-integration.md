@@ -152,8 +152,9 @@ person to confirm.
   [imaging-metadata-converter](https://github.com/NL-BioImaging/imaging-metadata-converter),
   which the store's crate links as conforming to that converter's LinkML imaging
   model (biomero-converter and fair-segmentation write it). The crate itself
-  holds the instrument and acquisition time (`#acquisition`) and the conversion
-  or processing (`#derivation`).
+  holds the instrument and acquisition time (`#acquisition`), the conversion
+  or processing (`#derivation`), and how images were registered to each other
+  (`#correlation`, or one action per step: REMBI's *Image correlation*).
 - **Reading:** `fmi ingest` reads these crates with one reader, `reading.py`
   (`store_metadata`, `run_output_metadata`), which treats crate content as
   untrusted input; BIOMERO.shallower and BIOMERO.importer will use it too.
@@ -297,7 +298,8 @@ package/                          ← investigation crate (ISA)
   is packaged as one of several runs).
 - **Single conversion**: `create_zarr_ro_crate(..., investigation=...)` makes
   the store's own crate the package, the store being the flat folder; an assay
-  given no data `mentions` the store's `#acquisition` and `#derivation`.
+  given no data `mentions` the store's `#acquisition`, `#derivation` and
+  correlation steps.
 - **Several runs**: each run keeps its own crate, written when it ran, in its
   own folder; the package crate is written over them. A run's folder is written
   in place, in the package folder: its input and the store's sources are

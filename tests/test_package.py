@@ -202,6 +202,7 @@ class TestConversionPackage:
         create_zarr_ro_crate(store, metadata_paths=[store / 'acquisition-metadata.yaml'],
                              acquisition_metadata=[{'AcquisitionDate': '2026-01-01T10:00:00'}],
                              derivation={'name': 'Conversion to OME-Zarr'}, investigation=inv,
+                             correlation={'name': 'Registration', 'images': {'fixed': store}},
                              part_of=f'{SEEK}/assays/46')
 
         entities = read_entities(store)
@@ -211,7 +212,7 @@ class TestConversionPackage:
         assert root['isPartOf'] == {'@id': f'{SEEK}/assays/46'}
         assert {'https://ngff.openmicroscopy.org/0.5/', ISA_PROFILE} <= set(ids(root['conformsTo']))
         # the store is the root: its assay mentions how it was made
-        assert ids(entities['#assay-em-tiles']['mentions']) == ['#acquisition', '#derivation']
+        assert ids(entities['#assay-em-tiles']['mentions']) == ['#acquisition', '#derivation', '#correlation']
         page = (store / 'ro-crate-preview.html').read_text(encoding='utf-8')
         assert '<h2>Studies and assays</h2>' in page
 
