@@ -17,6 +17,7 @@ from .isa import (RO_CRATE_PROFILE, add_investigation, add_part_of, check_invest
 from .licenses import COMMON_LICENSES, DEFAULT_LICENSE
 from .preview import CratePreview, zarr_attributes
 from .provenance import add_acquisition, add_action_times, add_derivation, add_measurements, add_software
+from .reading import entity_path
 from .seek import find_record_file
 
 # Workflow Run Crate: the crate also describes a run of the workflow, with its parameter values.
@@ -699,8 +700,7 @@ def warn_undescribed(crate, crate_path, limit=10):
     """Warn about the files in *crate_path* the crate does not describe: not a data entity, nor in a folder that
     is one (the crate's own metadata and preview files aside)."""
     root = Path(crate_path).resolve()
-    described = {(root / unquote(entity.id)).resolve() for entity in crate.data_entities
-                 if not is_web_url(entity.id) and not entity.id.startswith('#')}
+    described = {(root / path).resolve() for entity in crate.data_entities if (path := entity_path(entity.id))}
     own = {root / 'ro-crate-metadata.json', root / 'ro-crate-preview.html', root / 'ro-crate-preview_files'}
     undescribed = []
     for folder, folders, files in os.walk(root):
