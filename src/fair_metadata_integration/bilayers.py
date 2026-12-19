@@ -149,18 +149,126 @@ def find_value(values, path):
     return True, values
 
 
-def unknown_value_names(config, values, prefix=()):
-    """The dotted names of the values in the nested *values* that are at no entry of the Bilayers *config*."""
-    paths = {value_path(entry) for entry in template_entries(config)}
+def unknown_value_names(config, values, prefix=(), flat=False):
+    """The dotted names of the values in the nested *values* that are at no entry of the Bilayers *config*.
+
+    With *flat*, a value under an entry's bare name at the top is at that entry too (see :func:`entry_value`)."""
+    entries = template_entries(config)
+    paths = {value_path(entry) for entry in entries}
+    if flat:
+        paths |= {(entry['name'],) for entry in entries if entry['name'] not in section_ids(config)}
     unknown = []
     for key, value in values.items():
         path = prefix + (str(key),)
         is_section = any(len(known) > len(path) and known[:len(path)] == path for known in paths)
         if path not in paths and is_section and isinstance(value, Mapping):
-            unknown.extend(unknown_value_names(config, value, path))
+            unknown.extend(unknown_value_names(config, value, path, flat))
         elif path not in paths:
             unknown.append('.'.join(path))
     return unknown
+
+
+def section_ids(config):
+    """The section_ids of the entries of the Bilayers *config*."""
+    return {str(entry['section_id']) for entry in template_entries(config) if entry.get('section_id')}
+
+
+def entry_value(config, values, entry):
+    """(True, the value of the *entry* of the Bilayers *config* in *values*), or (False, None) if it has none.
+
+    The value is under the entry's section_id, as a run's parameters file holds it, or else, in values written by
+    hand, under its bare name at the top (unless that name is also a section_id)."""
+    found, value = find_value(values, value_path(entry))
+    if not found and entry.get('section_id') and entry['name'] not in section_ids(config):
+        found, value = find_value(values, (entry['name'],))
+    return found, value
+
+
+def flat_values(config, values):
+    """The values of a run of the Bilayers *config* by entry name, from *values* nested by section_id (as a run's
+    parameters file holds them, see :func:`read_run_values`) or already by name.
+
+    Values at no entry of *config* are left out: :func:`check_values` lists them. Raises ValueError if a name has
+    values in two sections, as names alone cannot tell them apart."""
+    flat, paths = {}, {}
+    for entry in template_entries(config):
+        found, value = entry_value(config, values, entry)
+        name = entry['name']
+        if found and name in paths and paths[name] != value_path(entry):
+            raise ValueError(f'{name} has values in two sections: {".".join(paths[name])} and '
+                             f'{".".join(value_path(entry))}')
+        if found:
+            flat[name], paths[name] = value, value_path(entry)
+    return flat
+
+
+def nested_values(config, values):
+    """The values *values*, by entry name, nested by the section_ids of the entries of the Bilayers *config*, as a
+    run's parameters file holds them (see :func:`~fair_metadata_integration.write_parameters`).
+
+    Names at no entry of *config* stay at the top. Raises ValueError for a name that *config* has in two sections."""
+    paths = {}
+    for entry in template_entries(config):
+        paths.setdefault(entry['name'], set()).add(value_path(entry))
+    nested = {}
+    for name, value in values.items():
+        known = paths.get(str(name), {(str(name),)})
+        if len(known) > 1:
+            raise ValueError(f'{name} is in more than one section of the workflow: '
+                             f'{", ".join(sorted(".".join(path) for path in known))}')
+        *sections, key = next(iter(known))
+        target = nested
+        for section in sections:
+            target = target.setdefault(section, {})
+        target[key] = value
+    return nested
+
+
+def check_values(config, values):
+    """The problems of the values *values* for a run of the Bilayers *config*, as text; empty if there are none.
+
+    *values* are nested by section_id or by name, as :func:`flat_values` takes them. The problems: a value at no
+    entry of *config*, a parameter without a value or default that is not optional, a value that is not one of its
+    entry's options, and a value of a ``secret`` entry (secrets are given in the environment, never in a file).
+    Types are not checked: a tool converts values to its own types."""
+    if not isinstance(values, Mapping):
+        return [f'The values are not a mapping of names to values but {type(values).__name__}']
+    problems = [f'{name}: not in the workflow' for name in unknown_value_names(config, values, flat=True)]
+    parameters = [entry for entry in (config or {}).get('parameters') or [] if isinstance(entry, dict)]
+    for entry in template_entries(config):
+        found, value = entry_value(config, values, entry)
+        name = '.'.join(value_path(entry))
+        is_required = entry in parameters and not entry.get('optional') and entry.get('default') is None
+        if not found and is_required and entry.get('type') != 'secret':
+            problems.append(f'{name}: no value, and the workflow has no default')
+        if found and entry.get('type') == 'secret':
+            problems.append(f'{name}: a secret, which is given in the environment, not with the values')
+        options = [option['value'] for option in entry.get('options') or [] if isinstance(option, dict)
+                   and 'value' in option]
+        chosen = value if isinstance(value, list) else [value]
+        invalid = [item for item in chosen if str(item) not in {str(option) for option in options}]
+        if found and options and value is not None and invalid:
+            problems.append(f'{name}: {", ".join(map(repr, invalid))} not one of '
+                            f'{", ".join(map(repr, options))}')
+    return problems
+
+
+def without_secrets(config, values):
+    """The nested *values* without the values of the ``secret`` entries of the Bilayers *config*."""
+    secrets = {value_path(entry) for entry in template_entries(config) if entry.get('type') == 'secret'}
+    secrets |= {(entry['name'],) for entry in template_entries(config)
+                if entry.get('type') == 'secret' and entry['name'] not in section_ids(config)}
+    return _without_paths(values, secrets)
+
+
+def _without_paths(values, paths, prefix=()):
+    """The nested *values* without those at *paths*."""
+    kept = {}
+    for key, value in values.items():
+        path = prefix + (str(key),)
+        if path not in paths:
+            kept[key] = _without_paths(value, paths, path) if isinstance(value, Mapping) else value
+    return kept
 
 
 def bilayers_format(path):

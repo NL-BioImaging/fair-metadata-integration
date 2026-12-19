@@ -51,12 +51,16 @@ def write_path_list(path, file_paths, folder=None):
     return path
 
 
-def write_parameters(dest_path, values, file_name=PARAMETERS_FILE_NAME):
+def write_parameters(dest_path, values, file_name=PARAMETERS_FILE_NAME, config=None):
     """Write the parameter values of a run to *file_name* in the folder *dest_path*; return its path.
 
     *values* is a mapping of names to values, which can be grouped under keys of your own
     (e.g. by section); the path returned can be given to ``create_ro_crate(parameters=...)``.
+    With the run's Bilayers *config* (a mapping), the values of its ``secret`` entries are left out.
     """
     if not isinstance(values, Mapping):
         raise ValueError(f'Parameter values must be a mapping of names to values, not {type(values).__name__}')
+    if config is not None:
+        from .bilayers import without_secrets
+        values = without_secrets(config, values)
     return write_yaml(os.path.join(dest_path, file_name), plain_value(values))

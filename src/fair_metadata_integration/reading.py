@@ -1,5 +1,6 @@
 """Read the crates this package writes, as tools that ingest their data do (e.g. BIOMERO's importer): what a store's
-crate says of where it came from, and what a run's crate says of one of its outputs.
+crate says of where it came from, what a run's crate says of one of its outputs, and the values of a run, to run it
+again.
 
 Crate content is untrusted input. A crate and the parameter values it holds are read only up to a size; the files it
 names are opened only inside the crate's folder; an id that is a URL is never fetched; YAML is read safely.
@@ -337,6 +338,48 @@ def run_parameters(folder, crate, run):
             if isinstance(values, Mapping):
                 return values
     return None
+
+
+def read_run_values(source):
+    """The parameter values of a run, to run it again with them: from *source*, a values file (YAML or JSON, e.g. a
+    run's parameters.yaml), or a run's crate: its folder (the run's output folder) or its metadata file.
+
+    A mapping of 'values', nested as the file holds them (see :func:`~fair_metadata_integration.flat_values`), and,
+    from a crate, 'config': the run's Bilayers config (the crate's mainEntity), where the crate holds one. None if
+    the crate describes no run (``#run``) or no values file about it.
+
+    The files are read as :func:`run_output_metadata` reads them, up to ``MAX_PARAMETERS_SIZE`` and without YAML's
+    tags or aliases, but a values file asked for that cannot be read raises ValueError, as does a crate that cannot
+    be (see :func:`read_crate`); FileNotFoundError if *source* does not exist."""
+    source = Path(source)
+    if not source.exists():
+        raise FileNotFoundError(f'No run values at {source}')
+    if source.is_file() and source.name != CRATE_METADATA_NAME:
+        return {'values': read_values_file(source)}
+    folder = source.parent if source.is_file() else source
+    crate = read_crate(folder / CRATE_METADATA_NAME) if (folder / CRATE_METADATA_NAME).is_file() else None
+    run = crate.get('#run') if crate is not None else None
+    values = run_parameters(folder, crate, run) if run is not None else None
+    if values is None:
+        return None
+    result = {'values': values}
+    workflow = crate.mainEntity if isinstance(crate.mainEntity, Entity) else None
+    config_path = crate_file(folder, workflow.id) if workflow is not None else None
+    if config_path is not None and config_path.is_file():
+        result['config'] = read_values_file(config_path)
+    return result
+
+
+def read_values_file(path):
+    """The mapping in the YAML or JSON file *path*, read up to ``MAX_PARAMETERS_SIZE`` and without YAML's tags or
+    aliases; raises ValueError if it is larger, not valid YAML or holds no mapping."""
+    try:
+        values = yaml.load(read_limited(path, MAX_PARAMETERS_SIZE), Loader=PlainLoader)
+    except yaml.YAMLError as error:
+        raise ValueError(f'{path}: not read: {error}') from error
+    if not isinstance(values, Mapping):
+        raise ValueError(f'{path} holds no mapping of names to values')
+    return values
 
 
 class PlainLoader(yaml.SafeLoader):
