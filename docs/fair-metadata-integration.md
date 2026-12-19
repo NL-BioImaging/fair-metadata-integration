@@ -158,6 +158,11 @@ person to confirm.
 - **Reading:** `fmi ingest` reads these crates with one reader, `reading.py`
   (`store_metadata`, `run_output_metadata`), which treats crate content as
   untrusted input; BIOMERO.shallower and BIOMERO.importer will use it too.
+  It also reads a run's values back (`read_run_values`), to run the workflow
+  again with them: `check_values` and `flat_values` check them against a
+  Bilayers config and take them by name. The values of `secret` entries are
+  never written to a crate. A tool's own types are left to it (in BIOMERO,
+  biomero-schema's models).
 - **The BioImage Archive** describes a study with REMBI, which it derives from
   the submitted crate. REMBI has no investigation layer: that exists only in
   SEEK and in the package crate.
@@ -425,6 +430,18 @@ asks for.
 8. ~~**Stamp crates nested in nested crates**~~ (done): a store in a run's
    folder is part of its assay's record too, as is the store holding an assay's
    data (e.g. its `labels/`).
+
+9. ~~**Running a run again from its values**~~ (done): `read_run_values` reads
+   a run's `parameters.yaml` from its folder, crate or the file, with its
+   config; `check_values`, `flat_values` and `nested_values` check them against
+   a Bilayers config and convert between the nested and the by-name form;
+   `secret` values (bilayers' new parameter type) stay out of the crate.
+   bilayers-auto-container's `--params` takes a run's folder with them.
+10. *Outside this repository*: BIOMERO could use them too: fill in a
+    workflow's run dialog from an earlier run's crate, and show a run's values
+    on the data it imports (with `run_output_metadata`). biomero-schema's
+    Bilayers adapter keeps the bilayers `name` as the parameter `id`, so the
+    by-name values map onto its parameters.
 
 The writes (5, 6) follow SEEK's API documentation and examples, and are tested
 against a fake SEEK; they have not been run against FAME itself, to keep test

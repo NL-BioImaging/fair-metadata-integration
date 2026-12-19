@@ -73,7 +73,10 @@ create_ro_crate(
   ```
 
   Every value is kept; values at no entry of `config.yaml` are listed in one
-  warning (e.g. `registration.tiling`).
+  warning (e.g. `registration.tiling`). The values of `secret` entries are left
+  out of the crate's copy, with a warning when a file held them: a secret is given
+  to a run in its environment, never published. See
+  [Running a run again](#running-a-run-again) to read the values back.
 
 - `copy_inputs`, `copy_outputs` — copy the inputs, or the outputs, into the crate
   root when they are outside `dest_path` (default `False`: referenced, see below).
@@ -334,7 +337,8 @@ create_ro_crate("crate", config_path, ["data/input.tif"], ["crate/output.ome.zar
   (`tif` as `tiff`, `jpg` as `jpeg`, a Zarr store as `omezarr`).
 - `write_parameters` writes possibly nested values to `parameters.yaml`
   (`PARAMETERS_FILE_NAME`), with values YAML cannot hold (e.g. paths) as text;
-  `plain_value` and `write_yaml` do this for any data.
+  `plain_value` and `write_yaml` do this for any data. With `config=` (the
+  Bilayers config as a `dict`), it leaves out the values of `secret` entries.
 
 ### Reading a crate
 
@@ -374,6 +378,40 @@ run_output_metadata("run", "tile_cp_masks.ome.tif")   # run, workflow, software,
   `OSError` or `ValueError`; parameter values that are not valid YAML (or use
   tags or aliases), and files outside the crate's folder, are skipped with a
   warning.
+
+### Running a run again
+
+A run's `parameters.yaml` holds what is needed to run it again with the same
+values. A tool that runs Bilayers workflows (e.g. bilayers-auto-container's
+`--params`) reads them, checks them against its config and takes them by name:
+
+```python
+from fair_metadata_integration import check_values, flat_values, read_run_values
+
+run = read_run_values("run")             # a run's folder, its crate, or a parameters.yaml
+problems = check_values(config, run["values"])   # config: the tool's Bilayers config, as a dict
+if not problems:
+    values = flat_values(config, run["values"])  # {"diameter": 30.0, "flow_threshold": 0.4, ...}
+```
+
+- `read_run_values(source)` reads the values of a run from its folder (its
+  output folder, holding its crate), its crate's metadata file, or a values file
+  (YAML or JSON). It gives a `dict` of the `values`, nested as the file holds
+  them, and, from a crate, the run's `config` (its Bilayers config), to compare
+  with the one the values are now used with; None when the crate describes no run
+  or no values. It reads as the crate reader does (see above), but a values file
+  that cannot be read raises `ValueError`.
+- `check_values(config, values)` lists the problems of the values for the
+  Bilayers `config`, as text (empty when there are none): a value at no entry of
+  it, a required parameter (not optional, no default) without a value, a value
+  that is not one of its entry's `options`, and a `secret`, which is given in the
+  environment instead. Types are not checked: each tool converts values to its own
+  types.
+- `flat_values(config, values)` takes the values by entry name, from values
+  nested by `section_id` or already by name; values at no entry are left out.
+  `nested_values(config, values)` nests values given by name as
+  `parameters.yaml` holds them, names at no entry at the top. Both raise
+  `ValueError` for a name in two sections, which names alone cannot tell apart.
 
 ### Command line
 
