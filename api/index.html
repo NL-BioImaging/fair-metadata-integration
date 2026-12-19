@@ -417,6 +417,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#fair_metadata_integration.check_values" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        check_values
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#fair_metadata_integration.crate_acquisition" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -476,6 +487,17 @@
     <span class="md-ellipsis">
       
         find_record_file
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.flat_values" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        flat_values
       
     </span>
   </a>
@@ -549,6 +571,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#fair_metadata_integration.nested_values" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        nested_values
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#fair_metadata_integration.parameter_entry" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -575,6 +608,17 @@
     <span class="md-ellipsis">
       
         read_crate
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.read_run_values" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        read_run_values
       
     </span>
   </a>
@@ -786,6 +830,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#fair_metadata_integration.check_values" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        check_values
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#fair_metadata_integration.crate_acquisition" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -845,6 +900,17 @@
     <span class="md-ellipsis">
       
         find_record_file
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.flat_values" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        flat_values
       
     </span>
   </a>
@@ -918,6 +984,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#fair_metadata_integration.nested_values" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        nested_values
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#fair_metadata_integration.parameter_entry" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -944,6 +1021,17 @@
     <span class="md-ellipsis">
       
         read_crate
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fair_metadata_integration.read_run_values" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        read_run_values
       
     </span>
   </a>
@@ -1156,6 +1244,29 @@ platform.</p>
 <div class="doc doc-object doc-function">
 
 
+<h2 id="fair_metadata_integration.check_values" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">check_values</span><span class="p">(</span><span class="n">config</span><span class="p">,</span> <span class="n">values</span><span class="p">,</span> <span class="n">complete</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>The problems of the values <em>values</em> for a run of the Bilayers <em>config</em>, as text; empty if there are none.</p>
+<p><em>values</em> are nested by section_id or by name, as <code>flat_values</code> takes them. The problems: a value at no
+entry of <em>config</em>, a parameter without a value or default that is not optional (unless <em>complete</em> is False,
+for values that others, e.g. command line arguments, complete), a value that is not one of its entry's options
+(a multiselect's as a list or comma-separated text), and a value of a <code>secret</code> entry (secrets are given in
+the environment, never in a file). Types are not checked: a tool converts values to its own types.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
 <h2 id="fair_metadata_integration.crate_acquisition" class="doc doc-heading">
             <code class="highlight language-python"><span class="n">crate_acquisition</span><span class="p">(</span><span class="n">store</span><span class="p">)</span></code>
 
@@ -1338,6 +1449,27 @@ None. It is looked for in the folder <em>path</em> is in and, when <em>path</em>
 <div class="doc doc-object doc-function">
 
 
+<h2 id="fair_metadata_integration.flat_values" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">flat_values</span><span class="p">(</span><span class="n">config</span><span class="p">,</span> <span class="n">values</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>The values of a run of the Bilayers <em>config</em> by entry name, from <em>values</em> nested by section_id (as a run's
+parameters file holds them, see <code>read_run_values</code>) or already by name.</p>
+<p>Values at no entry of <em>config</em> are left out: <code>check_values</code> lists them. Raises ValueError if a name has
+values in two sections, as names alone cannot tell them apart.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
 <h2 id="fair_metadata_integration.get_ome_zarr_version" class="doc doc-heading">
             <code class="highlight language-python"><span class="n">get_ome_zarr_version</span><span class="p">(</span><span class="n">path</span><span class="p">)</span></code>
 
@@ -1464,6 +1596,26 @@ file. Run again, it finds the data file it made and adds only the assays not yet
 <div class="doc doc-object doc-function">
 
 
+<h2 id="fair_metadata_integration.nested_values" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">nested_values</span><span class="p">(</span><span class="n">config</span><span class="p">,</span> <span class="n">values</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>The values <em>values</em>, by entry name, nested by the section_ids of the entries of the Bilayers <em>config</em>, as a
+run's parameters file holds them (see <code>~fair_metadata_integration.write_parameters</code>).</p>
+<p>Names at no entry of <em>config</em> stay at the top. Raises ValueError for a name that <em>config</em> has in two sections.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
 <h2 id="fair_metadata_integration.parameter_entry" class="doc doc-heading">
             <code class="highlight language-python"><span class="n">parameter_entry</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="n">choices</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">section</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
 
@@ -1515,6 +1667,31 @@ store, file or folder, whose crate is the one in its parent folder, else the one
 None if there is none. The metadata file is read up to MAX_CRATE_METADATA_SIZE. Raises ValueError if it is
 larger, not JSON, not an RO-Crate graph, or if two of its entities have ids that resolve to the same entity (the
 RO-Crate library would silently keep only one of them).</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="fair_metadata_integration.read_run_values" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">read_run_values</span><span class="p">(</span><span class="n">source</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>The parameter values of a run, to run it again with them: from <em>source</em>, a values file (YAML or JSON, e.g. a
+run's parameters.yaml), or a run's crate: its folder (the run's output folder) or its metadata file.</p>
+<p>A mapping of 'values', nested as the file holds them (see <code>~fair_metadata_integration.flat_values</code>), and,
+from a crate, 'config': the run's Bilayers config (the crate's mainEntity), where the crate holds one. None if
+the crate describes no run (<code>#run</code>) or no values file about it.</p>
+<p>The files are read as <code>run_output_metadata</code> reads them, up to <code>MAX_PARAMETERS_SIZE</code> and without YAML's
+tags or aliases, but a values file asked for that cannot be read raises ValueError, as does a crate that cannot
+be (see <code>read_crate</code>); FileNotFoundError if <em>source</em> does not exist.</p>
 
 
     </div>
@@ -1711,7 +1888,7 @@ and None is returned.</p>
 
 
 <h2 id="fair_metadata_integration.write_parameters" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">write_parameters</span><span class="p">(</span><span class="n">dest_path</span><span class="p">,</span> <span class="n">values</span><span class="p">,</span> <span class="n">file_name</span><span class="o">=</span><span class="n">PARAMETERS_FILE_NAME</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">write_parameters</span><span class="p">(</span><span class="n">dest_path</span><span class="p">,</span> <span class="n">values</span><span class="p">,</span> <span class="n">file_name</span><span class="o">=</span><span class="n">PARAMETERS_FILE_NAME</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
 
 </h2>
 
@@ -1720,7 +1897,8 @@ and None is returned.</p>
 
         <p>Write the parameter values of a run to <em>file_name</em> in the folder <em>dest_path</em>; return its path.</p>
 <p><em>values</em> is a mapping of names to values, which can be grouped under keys of your own
-(e.g. by section); the path returned can be given to <code>create_ro_crate(parameters=...)</code>.</p>
+(e.g. by section); the path returned can be given to <code>create_ro_crate(parameters=...)</code>.
+With the run's Bilayers <em>config</em> (a mapping), the values of its <code>secret</code> entries are left out.</p>
 
 
     </div>

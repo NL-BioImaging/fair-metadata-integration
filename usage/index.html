@@ -401,6 +401,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#running-a-run-again" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Running a run again
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#command-line" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -616,6 +627,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#running-a-run-again" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Running a run again
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#command-line" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -757,7 +779,10 @@
 <span class="w">  </span><span class="nt">normalisation</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
 </code></pre></div>
 <p>Every value is kept; values at no entry of <code>config.yaml</code> are listed in one
-  warning (e.g. <code>registration.tiling</code>).</p>
+  warning (e.g. <code>registration.tiling</code>). The values of <code>secret</code> entries are left
+  out of the crate's copy, with a warning when a file held them: a secret is given
+  to a run in its environment, never published. See
+  <a href="#running-a-run-again">Running a run again</a> to read the values back.</p>
 <ul>
 <li><code>copy_inputs</code>, <code>copy_outputs</code> — copy the inputs, or the outputs, into the crate
   root when they are outside <code>dest_path</code> (default <code>False</code>: referenced, see below).</li>
@@ -997,7 +1022,8 @@ from the values the run used, and write those values as its parameters file:</p>
   (<code>tif</code> as <code>tiff</code>, <code>jpg</code> as <code>jpeg</code>, a Zarr store as <code>omezarr</code>).</li>
 <li><code>write_parameters</code> writes possibly nested values to <code>parameters.yaml</code>
   (<code>PARAMETERS_FILE_NAME</code>), with values YAML cannot hold (e.g. paths) as text;
-  <code>plain_value</code> and <code>write_yaml</code> do this for any data.</li>
+  <code>plain_value</code> and <code>write_yaml</code> do this for any data. With <code>config=</code> (the
+  Bilayers config as a <code>dict</code>), it leaves out the values of <code>secret</code> entries.</li>
 </ul>
 <h2 id="reading-a-crate">Reading a crate</h2>
 <p>One reader is meant for the tools that ingest the data (e.g. BIOMERO's
@@ -1034,6 +1060,38 @@ importer and shallower) to read what its crate says (the concept is credited to 
   <code>OSError</code> or <code>ValueError</code>; parameter values that are not valid YAML (or use
   tags or aliases), and files outside the crate's folder, are skipped with a
   warning.</li>
+</ul>
+<h2 id="running-a-run-again">Running a run again</h2>
+<p>A run's <code>parameters.yaml</code> holds what is needed to run it again with the same
+values. A tool that runs Bilayers workflows (e.g. bilayers-auto-container's
+<code>--params</code>) reads them, checks them against its config and takes them by name:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">fair_metadata_integration</span><span class="w"> </span><span class="kn">import</span> <span class="n">check_values</span><span class="p">,</span> <span class="n">flat_values</span><span class="p">,</span> <span class="n">read_run_values</span>
+
+<span class="n">run</span> <span class="o">=</span> <span class="n">read_run_values</span><span class="p">(</span><span class="s2">"run"</span><span class="p">)</span>             <span class="c1"># a run's folder, its crate, or a parameters.yaml</span>
+<span class="n">problems</span> <span class="o">=</span> <span class="n">check_values</span><span class="p">(</span><span class="n">config</span><span class="p">,</span> <span class="n">run</span><span class="p">[</span><span class="s2">"values"</span><span class="p">])</span>   <span class="c1"># config: the tool's Bilayers config, as a dict</span>
+<span class="k">if</span> <span class="ow">not</span> <span class="n">problems</span><span class="p">:</span>
+    <span class="n">values</span> <span class="o">=</span> <span class="n">flat_values</span><span class="p">(</span><span class="n">config</span><span class="p">,</span> <span class="n">run</span><span class="p">[</span><span class="s2">"values"</span><span class="p">])</span>  <span class="c1"># {"diameter": 30.0, "flow_threshold": 0.4, ...}</span>
+</code></pre></div>
+<ul>
+<li><code>read_run_values(source)</code> reads the values of a run from its folder (its
+  output folder, holding its crate), its crate's metadata file, or a values file
+  (YAML or JSON). It gives a <code>dict</code> of the <code>values</code>, nested as the file holds
+  them, and, from a crate, the run's <code>config</code> (its Bilayers config), to compare
+  with the one the values are now used with; None when the crate describes no run
+  or no values. It reads as the crate reader does (see above), but a values file
+  that cannot be read raises <code>ValueError</code>.</li>
+<li><code>check_values(config, values)</code> lists the problems of the values for the
+  Bilayers <code>config</code>, as text (empty when there are none): a value at no entry of
+  it, a required parameter (not optional, no default) without a value (unless
+  <code>complete=False</code>, for values others such as command line arguments complete), a
+  value that is not one of its entry's <code>options</code> (a multiselect's as a list or
+  comma-separated), and a <code>secret</code>, which is given in the environment instead. Types are not checked: each tool converts values to its own
+  types.</li>
+<li><code>flat_values(config, values)</code> takes the values by entry name, from values
+  nested by <code>section_id</code> or already by name; values at no entry are left out.
+  <code>nested_values(config, values)</code> nests values given by name as
+  <code>parameters.yaml</code> holds them, names at no entry at the top. Both raise
+  <code>ValueError</code> for a name in two sections, which names alone cannot tell apart.</li>
 </ul>
 <h2 id="command-line">Command line</h2>
 <p>A run's crate is available as the <code>create-ro-crate</code> command (or
