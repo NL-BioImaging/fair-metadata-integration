@@ -441,7 +441,10 @@ asks for.
     workflow's run dialog from an earlier run's crate, and show a run's values
     on the data it imports (with `run_output_metadata`). biomero-schema's
     Bilayers adapter keeps the bilayers `name` as the parameter `id`, so the
-    by-name values map onto its parameters.
+    by-name values map onto its parameters. Its adapter maps types it does not
+    know to `string`, so a bilayers `secret` would be a plain text field passed
+    on the command line: BIOMERO should give it in the job's environment
+    instead (as `<NAME>`), before a workflow with a secret is deployed.
 
 The writes (5, 6) follow SEEK's API documentation and examples, and are tested
 against a fake SEEK; they have not been run against FAME itself, to keep test
