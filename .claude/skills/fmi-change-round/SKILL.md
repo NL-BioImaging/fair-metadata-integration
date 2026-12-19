@@ -16,9 +16,12 @@ code, then (only when every to-do is done) release and update the tools.
 - Add its checks to the existing test of that scenario, then check they fail on the old code:
   ```bash
   git worktree add <scratch>/fmi-main main      # a throwaway checkout of the old code
-  PYTHONPATH=<scratch>/fmi-main/src pytest tests/test_package.py   # must fail
-  git worktree remove <scratch>/fmi-main
+  cp tests/test_package.py <scratch>/fmi-main/tests/
+  (cd <scratch>/fmi-main && pytest tests/test_package.py)   # must fail
+  git worktree remove --force <scratch>/fmi-main
   ```
+  Run it inside the checkout: `pyproject.toml`'s `pythonpath = ["src"]` puts the current folder's `src` first,
+  ahead of any `PYTHONPATH`, so pointing `PYTHONPATH` at the old code still tests the branch.
 - `pytest` (the whole suite, seconds) before each commit.
 
 ## 2. The tools, against the branch
