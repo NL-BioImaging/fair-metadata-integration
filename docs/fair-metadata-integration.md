@@ -437,14 +437,16 @@ asks for.
    a Bilayers config and convert between the nested and the by-name form;
    `secret` values (bilayers' new parameter type) stay out of the crate.
    bilayers-auto-container's `--params` takes a run's folder with them.
-10. *Outside this repository*: BIOMERO could use them too: fill in a
-    workflow's run dialog from an earlier run's crate, and show a run's values
-    on the data it imports (with `run_output_metadata`). biomero-schema's
-    Bilayers adapter keeps the bilayers `name` as the parameter `id`, so the
-    by-name values map onto its parameters. Its adapter maps types it does not
-    know to `string`, so a bilayers `secret` would be a plain text field passed
-    on the command line: BIOMERO should give it in the job's environment
-    instead (as `<NAME>`), before a workflow with a secret is deployed.
+10. *Outside this repository*, checked 2026-12-19: BIOMERO needs none of
+    this. It already records a run's values on its results (provenance map
+    annotations, `wf_params_…`), and OMERO.biomero's *Rerun* / *Reuse
+    settings* restores them from BIOMERO's own records, with the same checks
+    for another workflow version (new, removed and no longer valid values;
+    server-set folders left out). The one gap is bilayers' `secret`:
+    biomero-schema's adapter maps types it does not know to `string`, so a
+    secret would be a plain text field passed on the command line. BIOMERO
+    should give it in the job's environment instead (as `<NAME>`) before a
+    workflow with a secret is deployed.
 
 The writes (5, 6) follow SEEK's API documentation and examples, and are tested
 against a fake SEEK; they have not been run against FAME itself, to keep test
