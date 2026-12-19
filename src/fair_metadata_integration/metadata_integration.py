@@ -10,7 +10,7 @@ import yaml
 from rocrate.rocrate import ROCrate
 from rocrate.model import ComputerLanguage, ContextEntity
 
-from .bilayers import unknown_value_names
+from .bilayers import unknown_value_names, without_secrets
 from .files import write_parameters, write_path_list
 from .isa import (RO_CRATE_PROFILE, add_investigation, add_part_of, check_investigation, is_nested_crate,
                   nested_crate_folder)
@@ -375,9 +375,15 @@ def add_workflow_run(crate, workflow_schema_filename, input_entities, output_ent
     if output_entities:
         run['result'] = output_entities
     if parameters is not None:
+        config = read_yaml(workflow_schema_filename)
         if isinstance(parameters, Mapping):
-            parameters = write_parameters(dest_path, parameters)
-        unknown = unknown_value_names(read_yaml(workflow_schema_filename), read_yaml(parameters) or {})
+            parameters = write_parameters(dest_path, parameters, config=config)
+        values = read_yaml(parameters) or {}
+        if isinstance(values, Mapping) and without_secrets(config, values) != values:
+            # A copy without them takes the file's place in the crate, as a secret must not be published
+            warnings.warn(f'Secret values left out of the copy of {parameters} in the crate')
+            parameters = write_parameters(dest_path, values, os.path.basename(parameters), config=config)
+        unknown = unknown_value_names(config, values)
         if unknown:
             warnings.warn(f'Parameter values not in the workflow {workflow.id}: {", ".join(unknown)}')
         parameters_entity = add_data_entity(crate, parameters, dest_path, copy=True)

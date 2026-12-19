@@ -27,6 +27,7 @@ covers which function to use and the common mistakes; look an argument up there 
 | Link data to its SEEK record, or fill a SEEK assay in from a store | `fmi record`, `fmi suggest`, `fmi ingest`, `fmi link-submission` |
 | A crate's preview as images, e.g. for slides | `render_preview(crate, dest)` or `fmi render-preview CRATE DEST` |
 | Read what a store's or a run's crate says, e.g. to ingest its data | `store_metadata(store)`, `run_output_metadata(run_folder, output)` |
+| Run a workflow again with an earlier run's values | `read_run_values(run_folder)`, `check_values(config, values)`, `flat_values(config, values)` |
 
 Both create functions share one internal step for what every crate gets (licence, ISA record, `isPartOf`, preview),
 then add their own part. Each returns the `rocrate` crate it wrote.
@@ -52,6 +53,21 @@ create_ro_crate(
   (`copy_inputs` / `copy_outputs` copy it instead). Data on the web is given by its URL.
 - Many files can be one group: `{"name": ..., "paths": [...], "description": ...}` in place of a path.
 - `parameters` needs a workflow. Values are nested by the config's `section_id`, as in `config.yaml`.
+- Values of `secret` entries (access tokens) are left out of the crate; give them to the run in its environment.
+
+## Running a run again
+
+```python
+from fair_metadata_integration import check_values, flat_values, read_run_values
+
+run = read_run_values("output")              # the run's folder, its crate, or a parameters.yaml
+problems = check_values(config, run["values"])   # config: the Bilayers config as a dict; [] when fine
+values = flat_values(config, run["values"])      # by entry name, ready for a tool's own parser
+```
+
+- From a crate, `run["config"]` is the config of the earlier run: compare it with the one used now.
+- `check_values` checks names, required values, options and secrets, not types: convert values with the tool.
+- A name in two sections of the config cannot be flattened (`ValueError`): keep such values nested.
 
 ## An OME-Zarr store's crate
 

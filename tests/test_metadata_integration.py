@@ -5,7 +5,9 @@ import re
 from pathlib import Path
 import pytest
 from rocrate.rocrate import ROCrate
+import yaml
 
+from fair_metadata_integration import check_values, flat_values, nested_values, read_run_values
 from fair_metadata_integration.metadata_integration import create_ro_crate, get_file_format
 from fair_metadata_integration.preview import ome_zarr_details, table_details
 
@@ -59,9 +61,12 @@ exec_function: {name: generate_cli_command, cli_command: register}
 inputs:
   - {name: input_path, type: image, section_id: input_output}
 parameters:
-  - {name: normalisation, type: dropdown, default: percentile, section_id: pre_processing}
+  - {name: normalisation, type: dropdown, default: percentile, section_id: pre_processing,
+     options: [{label: None, value: none}, {label: Percentile, value: percentile}]}
   - {name: normalisation, type: checkbox, default: false, section_id: registration}
   - {name: method, type: textbox, default: orb, section_id: registration}
+  - {name: token, type: secret, section_id: registration}
+  - {name: iterations, type: integer, section_id: registration}
 display_only:
   - {name: coordinate_system, type: dropdown, section_id: input_output}
 """
@@ -575,23 +580,68 @@ class TestCreateRoCrate:
         """The values file is copied into the crate and is about the run; its values are no entities.
 
         Values are nested by section_id, so a name in two sections is two values; values the workflow
-        does not have are kept, with one warning."""
+        does not have are kept, with one warning; a secret is left out of the copy. The values read back
+        from the crate, with its config, are those of the run, to run it again."""
         config = tmp_path / "config.yaml"
         config.write_text(SECTIONED_CONFIG)
         input_zarr, output_zarr = ome_zarr_dirs
         dest = tmp_path / "crate"
         values = tmp_path / "parameters.yaml"
         values.write_text("input_output:\n  coordinate_system: source\npre_processing:\n  normalisation: none\nregistration:\n  normalisation: true\n"
-                          "  method: sift\n  tiling:\n    tile_size: [512, 512]\ngeneral:\n  verbose: false\n")
+                          "  method: sift\n  token: hunter2\n  iterations: 3\n  tiling:\n    tile_size: [512, 512]\n"
+                          "general:\n  verbose: false\n")
 
-        with pytest.warns(UserWarning, match="registration.tiling, general$"):
+        with pytest.warns(UserWarning) as warned:
             create_ro_crate(str(dest), str(config), [str(input_zarr)], [str(output_zarr)], parameters=str(values))
 
+        assert [str(warning.message) for warning in warned][-1].endswith("registration.tiling, general")
+        assert any("Secret values left out" in str(warning.message) for warning in warned)
         entities = self._read_entities(dest)
-        assert (dest / "parameters.yaml").read_text() == values.read_text()
+        assert "hunter2" not in (dest / "parameters.yaml").read_text()
         assert entities["parameters.yaml"]["about"] == {"@id": "#run"}
         assert entities["#run"]["object"] == {"@id": uri(input_zarr)}
         assert not any(entity["@type"] in ("FormalParameter", "PropertyValue") for entity in entities.values())
+
+        run = read_run_values(dest)
+        assert run == read_run_values(dest / "ro-crate-metadata.json")
+        assert run["config"] == yaml.safe_load(SECTIONED_CONFIG)
+        assert read_run_values(dest / "parameters.yaml") == {"values": run["values"]}
+        assert run["values"]["registration"] == {"normalisation": True, "method": "sift", "iterations": 3,
+                                                 "tiling": {"tile_size": [512, 512]}}
+        assert check_values(run["config"], run["values"]) == ["registration.tiling: not in the workflow",
+                                                              "general: not in the workflow"]
+        with pytest.raises(ValueError, match="normalisation has values in two sections"):
+            flat_values(run["config"], run["values"])
+        del run["values"]["pre_processing"]
+        flat = flat_values(run["config"], run["values"])
+        assert flat == {"coordinate_system": "source", "normalisation": True, "method": "sift", "iterations": 3}
+        with pytest.raises(ValueError, match="normalisation is in more than one section"):
+            nested_values(run["config"], flat)
+        flat.pop("normalisation")
+        assert flat_values(run["config"], flat) == flat
+        assert nested_values(run["config"], flat | {"extra": 1}) == {
+            "input_output": {"coordinate_system": "source"}, "registration": {"method": "sift", "iterations": 3},
+            "extra": 1}
+        assert check_values(run["config"], {"token": "hunter2", "pre_processing": {"normalisation": "max"}}) == [
+            "pre_processing.normalisation: 'max' not one of 'none', 'percentile'",
+            "registration.token: a secret, which is given in the environment, not with the values",
+            "registration.iterations: no value, and the workflow has no default"]
+        assert check_values(run["config"], {"method": "sift"}, complete=False) == []
+        multiselect = {"parameters": [{"name": "channels", "type": "dropdown", "multiselect": True,
+                                       "options": [{"value": "red"}, {"value": "green"}]}]}
+        assert check_values(multiselect, {"channels": "red, green"}) == []
+        assert check_values(multiselect, {"channels": ["red", "blue"]}) == ["channels: 'blue' not one of 'red', 'green'"]
+        assert check_values(run["config"], ["sift"]) == ["The values are not a mapping of names to values but list"]
+        assert read_run_values(tmp_path / "input.ome.zarr") is None
+        with pytest.raises(FileNotFoundError):
+            read_run_values(tmp_path / "missing")
+        (tmp_path / "list.yaml").write_text("- sift\n")
+        with pytest.raises(ValueError, match="holds no mapping"):
+            read_run_values(tmp_path / "list.yaml")
+
+        create_ro_crate(str(dest), str(config), [str(input_zarr)], [str(output_zarr)],
+                        parameters={"registration": {"method": "orb", "token": "hunter2", "iterations": 1}})
+        assert read_run_values(dest)["values"] == {"registration": {"method": "orb", "iterations": 1}}
 
     def test_parameter_values_from_a_mapping_are_written_to_a_file(self, tmp_path, bilayers_config, ome_zarr_dirs):
         input_zarr, output_zarr = ome_zarr_dirs

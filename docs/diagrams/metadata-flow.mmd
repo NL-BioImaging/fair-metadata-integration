@@ -17,6 +17,7 @@ flowchart LR
     subgraph WF["②c Processing · optional"]
         direction TB
         W1["<b>Run RO-Crate</b><br/><i>tool · version · parameters<br/>· inputs and outputs</i>"]
+        W1 -. "run again<br/>with its values" .-> W1
     end
 
     subgraph PKG["③ Package RO-Crate"]
