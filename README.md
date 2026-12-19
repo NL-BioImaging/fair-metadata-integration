@@ -403,9 +403,10 @@ if not problems:
   that cannot be read raises `ValueError`.
 - `check_values(config, values)` lists the problems of the values for the
   Bilayers `config`, as text (empty when there are none): a value at no entry of
-  it, a required parameter (not optional, no default) without a value, a value
-  that is not one of its entry's `options`, and a `secret`, which is given in the
-  environment instead. Types are not checked: each tool converts values to its own
+  it, a required parameter (not optional, no default) without a value (unless
+  `complete=False`, for values others such as command line arguments complete), a
+  value that is not one of its entry's `options` (a multiselect's as a list or
+  comma-separated), and a `secret`, which is given in the environment instead. Types are not checked: each tool converts values to its own
   types.
 - `flat_values(config, values)` takes the values by entry name, from values
   nested by `section_id` or already by name; values at no entry are left out.

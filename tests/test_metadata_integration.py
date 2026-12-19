@@ -626,6 +626,11 @@ class TestCreateRoCrate:
             "pre_processing.normalisation: 'max' not one of 'none', 'percentile'",
             "registration.token: a secret, which is given in the environment, not with the values",
             "registration.iterations: no value, and the workflow has no default"]
+        assert check_values(run["config"], {"method": "sift"}, complete=False) == []
+        multiselect = {"parameters": [{"name": "channels", "type": "dropdown", "multiselect": True,
+                                       "options": [{"value": "red"}, {"value": "green"}]}]}
+        assert check_values(multiselect, {"channels": "red, green"}) == []
+        assert check_values(multiselect, {"channels": ["red", "blue"]}) == ["channels: 'blue' not one of 'red', 'green'"]
         assert check_values(run["config"], ["sift"]) == ["The values are not a mapping of names to values but list"]
         assert read_run_values(tmp_path / "input.ome.zarr") is None
         with pytest.raises(FileNotFoundError):

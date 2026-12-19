@@ -224,13 +224,14 @@ def nested_values(config, values):
     return nested
 
 
-def check_values(config, values):
+def check_values(config, values, complete=True):
     """The problems of the values *values* for a run of the Bilayers *config*, as text; empty if there are none.
 
     *values* are nested by section_id or by name, as :func:`flat_values` takes them. The problems: a value at no
-    entry of *config*, a parameter without a value or default that is not optional, a value that is not one of its
-    entry's options, and a value of a ``secret`` entry (secrets are given in the environment, never in a file).
-    Types are not checked: a tool converts values to its own types."""
+    entry of *config*, a parameter without a value or default that is not optional (unless *complete* is False,
+    for values that others, e.g. command line arguments, complete), a value that is not one of its entry's options
+    (a multiselect's as a list or comma-separated text), and a value of a ``secret`` entry (secrets are given in
+    the environment, never in a file). Types are not checked: a tool converts values to its own types."""
     if not isinstance(values, Mapping):
         return [f'The values are not a mapping of names to values but {type(values).__name__}']
     problems = [f'{name}: not in the workflow' for name in unknown_value_names(config, values, flat=True)]
@@ -238,7 +239,8 @@ def check_values(config, values):
     for entry in template_entries(config):
         found, value = entry_value(config, values, entry)
         name = '.'.join(value_path(entry))
-        is_required = entry in parameters and not entry.get('optional') and entry.get('default') is None
+        is_required = (complete and entry in parameters and not entry.get('optional')
+                       and entry.get('default') is None)
         if not found and is_required and entry.get('type') != 'secret':
             problems.append(f'{name}: no value, and the workflow has no default')
         if found and entry.get('type') == 'secret':
@@ -246,6 +248,8 @@ def check_values(config, values):
         options = [option['value'] for option in entry.get('options') or [] if isinstance(option, dict)
                    and 'value' in option]
         chosen = value if isinstance(value, list) else [value]
+        if entry.get('multiselect') and isinstance(value, str):
+            chosen = [item.strip() for item in value.split(',')]
         invalid = [item for item in chosen if str(item) not in {str(option) for option in options}]
         if found and options and value is not None and invalid:
             problems.append(f'{name}: {", ".join(map(repr, invalid))} not one of '
